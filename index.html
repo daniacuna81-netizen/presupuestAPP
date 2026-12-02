@@ -660,6 +660,13 @@
         border-radius: 20px !important;
       }
     }
+
+    @media print {
+      .no-print, .topbar, .topbar.mobile-only, .mobile-only, .mob-stepbar,
+      .sidebar, .ai-fab-btn, #pwa-install-btn, .ai-chat-window, .user-menu-dropdown {
+        display: none !important;
+      }
+    }
   </style>
 
   <!-- PWA -->
@@ -750,6 +757,11 @@ function saveActiveDraft() {
       finalOption: S.finalOption || 'standard',
       paso: S.paso,
       currentProjectId: S.currentProjectId,
+      incluirMO: S.incluirMO,
+      montoMOGlobal: S.montoMOGlobal,
+      moModo: S.moModo,
+      moRubros: S.moRubros,
+      moConcepto: S.moConcepto,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem('presupuestapp_active_draft', JSON.stringify(draft));
@@ -849,7 +861,8 @@ function aplicarPreciosAlCatalogo(data) {
     // 1. Buscar coincidencia exacta por ID o nombre
     for (const grp of cat.groups) {
       for (const it of grp.items) {
-        if (it.id === m.id || norm(it.name) === norm(m.nombre) || norm(it.name).includes(norm(m.nombre)) || norm(m.nombre).includes(norm(it.name))) {
+        if (it.id === m.id || it.jsonId === m.id || norm(it.name) === norm(m.nombre) || norm(it.name).includes(norm(m.nombre)) || norm(m.nombre).includes(norm(it.name))) {
+          it.jsonId = m.id;
           it.prices.ar.mat = pMat;
           if (m.unidad) it.unit = m.unidad;
           it.name = m.nombre;
@@ -894,16 +907,24 @@ function aplicarPreciosAlCatalogo(data) {
 
   // Si ya hay ítems cargados en el presupuesto activo (S.items), actualizar sus unitMat
   if (S.items && S.items.length > 0) {
-    const desp = S.cliente.desp || 0.10;
     S.items.forEach(it => {
-      const jsonItem = data.materiales.find(m => m.id === it.catalogId || norm(m.nombre) === norm(it.nombre));
+      const nName = norm(it.nombre);
+      const jsonItem = data.materiales.find(m =>
+        m.id === it.catalogId ||
+        m.id === it.jsonId ||
+        norm(m.nombre) === nName ||
+        (nName === 'perfilomegateu' && m.id === 'seco_omega')
+      );
       if (jsonItem) {
+        it.jsonId = jsonItem.id;
         it.unitMat = parseFloat(jsonItem.precio_material) || it.unitMat;
-        const baseM = it.qty * it.unitMat;
-        it.matBase = baseM;
-        it.merma = baseM * desp;
-        it.subtMat = baseM + it.merma;
-        it.total = it.subtMat + it.subtMO + (it.gan || 0);
+        if (jsonItem.unidad) it.unidad = jsonItem.unidad;
+        if (jsonItem.nombre && S.lang !== 'en') {
+          it.nombre = jsonItem.nombre;
+          it.nombre_es = jsonItem.nombre;
+        }
+        it.unitMO = 0;
+        it.subtMO = 0;
       }
     });
     if (typeof recalc === 'function') recalc();
@@ -1027,7 +1048,7 @@ const CATEGORIES_CATALOG = {
           { id: 'par_placa_rh', name: 'Placa de yeso resistente a humedad (RH) (u)', name_en: 'Moisture resistant gypsum board (Greenboard)', unit: 'u', prices: { ar: { mat: 8900, mo: 5200 }, es: { mat: 11.50, mo: 18.00 }, us: { mat: 17.50, mo: 25.00 } } },
           { id: 'par_montante_70', name: 'Perfil Montante 70mm (u)', name_en: 'Steel stud 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1850, mo: 1600 }, es: { mat: 4.50, mo: 8.00 }, us: { mat: 6.80, mo: 11.00 } } },
           { id: 'par_solera_70', name: 'Perfil Solera 70mm (u)', name_en: 'Steel track 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1650, mo: 1400 }, es: { mat: 4.10, mo: 7.00 }, us: { mat: 6.20, mo: 9.50 } } },
-          { id: 'par_perfil_omega', name: 'Perfil Omegate (u)', name_en: 'Omega furring channel', unit: 'u', prices: { ar: { mat: 1450, mo: 1200 }, es: { mat: 3.80, mo: 6.50 }, us: { mat: 5.50, mo: 8.50 } } }
+          { id: 'par_perfil_omega', name: 'Perfil Omega (u)', name_en: 'Omega furring channel', unit: 'u', prices: { ar: { mat: 1450, mo: 1200 }, es: { mat: 3.80, mo: 6.50 }, us: { mat: 5.50, mo: 8.50 } } }
         ]
       },
       {
@@ -1305,17 +1326,24 @@ const t = (key) => (I18N[S.lang] && I18N[S.lang][key]) || (I18N['es'] && I18N['e
 const initialUser = getInitialUser();
 const storedDraft = getStoredDraft();
 
+const cleanClientText = v => !v ? '' : String(v).replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+
 const S = {
-  incluirMO: true, // Interruptor global: true = incluye mano de obra, false = solo materiales
-  montoMOGlobal: 0, // Monto global de mano de obra
-  moModo: 'global', // 'global' | 'rubros'
-  moRubros: {
+  incluirMO: storedDraft && storedDraft.incluirMO !== undefined ? Boolean(storedDraft.incluirMO) : true, // Interruptor global: true = incluye mano de obra, false = solo materiales
+  montoMOGlobal: storedDraft ? (parseFloat(storedDraft.montoMOGlobal) || 0) : 0, // Monto global de mano de obra
+  moModo: storedDraft && storedDraft.moModo ? storedDraft.moModo : 'global', // 'global' | 'rubros'
+  moRubros: storedDraft && storedDraft.moRubros ? {
+    electricidad: parseFloat(storedDraft.moRubros.electricidad) || 0,
+    paredes: parseFloat(storedDraft.moRubros.paredes) || 0,
+    plomeria: parseFloat(storedDraft.moRubros.plomeria) || 0,
+    pintura: parseFloat(storedDraft.moRubros.pintura) || 0
+  } : {
     electricidad: 0,
     paredes: 0,
     plomeria: 0,
     pintura: 0
   },
-  moConcepto: 'Mano de obra integral de obra e instalaciones',
+  moConcepto: storedDraft && storedDraft.moConcepto ? cleanClientText(storedDraft.moConcepto) : 'Mano de obra integral de obra e instalaciones',
   preciosRefFecha: '2026-11-27',
   preciosMoneda: 'ARS',
   preciosLoading: false,
@@ -1345,7 +1373,11 @@ const S = {
   dualMode: storedDraft ? (storedDraft.dualMode !== undefined ? storedDraft.dualMode : true) : true,
   finalOption: storedDraft ? (storedDraft.finalOption || 'standard') : 'standard',
   activeDualTab: 'standard', // For mobile tabs ('standard' | 'premium')
-  cliente: storedDraft ? (storedDraft.cliente || { nombre: '', dir: '', desp: 0.10 }) : { nombre: '', dir: '', desp: 0.10 },
+  cliente: storedDraft && storedDraft.cliente ? {
+    nombre: cleanClientText(storedDraft.cliente.nombre || ''),
+    dir: cleanClientText(storedDraft.cliente.dir || ''),
+    desp: parseFloat(storedDraft.cliente.desp) || 0.10
+  } : { nombre: '', dir: '', desp: 0.10 },
   items: storedDraft ? (storedDraft.items || []) : [],
   presup: null,
   modal: false,
@@ -1521,61 +1553,69 @@ function manoDeObraCard() {
   `;
 }
 
+function roundMoney(n) {
+  const val = Number(n) || 0;
+  return S.country === 'ar' ? Math.round(val) : Math.round(val * 100) / 100;
+}
+
 function recalc() {
   const desp = S.cliente.desp || 0.10;
   let totalMatBase = 0;
 
-  // 1. Cada material suma únicamente su valor neto de insumo (sin mano de obra individual pegada)
+  // 1. Cada material suma únicamente su valor neto de insumo (sin recargo ni merma pegada al ítem)
   S.items.forEach(i => {
     const pMat = i.unitMat || 0;
     const q = i.qty || 0;
-    const baseM = q * pMat;
+    const baseM = roundMoney(q * pMat);
     i.matBase = baseM;
-    i.merma = baseM * desp;
-    i.subtMat = baseM + i.merma;
+    i.merma = roundMoney(baseM * desp);
+    i.subtMat = roundMoney(baseM + i.merma);
+    i.unitMO = 0;
     i.subtMO = 0; // Mano de obra individual desactivada
-    i.total = i.subtMat; // En la tabla de materiales, cada fila muestra su costo de insumo
+    i.total = baseM; // Subtotal neto del ítem (cantidad × precio unitario, antes de merma)
 
-    totalMatBase += baseM;
+    totalMatBase = roundMoney(totalMatBase + baseM);
   });
 
   // 2. Cálculo de Mano de Obra (Global o por Rubro)
   let totalMO = 0;
   if (S.incluirMO) {
     if (S.moModo === 'rubros' && S.moRubros) {
-      totalMO = (parseFloat(S.moRubros.electricidad) || 0) +
-                (parseFloat(S.moRubros.paredes) || 0) +
-                (parseFloat(S.moRubros.plomeria) || 0) +
-                (parseFloat(S.moRubros.pintura) || 0);
+      totalMO = roundMoney(
+        (parseFloat(S.moRubros.electricidad) || 0) +
+        (parseFloat(S.moRubros.paredes) || 0) +
+        (parseFloat(S.moRubros.plomeria) || 0) +
+        (parseFloat(S.moRubros.pintura) || 0)
+      );
     } else {
-      totalMO = parseFloat(S.montoMOGlobal) || 0;
+      totalMO = roundMoney(parseFloat(S.montoMOGlobal) || 0);
     }
   }
 
-  // 3. Opciones de Presupuesto
+  // 3. Opciones de Presupuesto (cada concepto redondeado antes de sumar -> cierre exacto)
   // Opción Estándar (Recomendada):
-  const matBaseStd = totalMatBase;
-  const mermaStd = matBaseStd * desp;
-  const matStd = matBaseStd + mermaStd;
-  const moStd = S.incluirMO ? totalMO : 0;
-  const ganStd = 0.20 * (matStd + moStd);
-  const totalStandard = matStd + moStd + ganStd;
+  const matBaseStd = roundMoney(totalMatBase);
+  const mermaStd = roundMoney(matBaseStd * desp);
+  const matStd = roundMoney(matBaseStd + mermaStd);
+  const moStd = S.incluirMO ? roundMoney(totalMO) : 0;
+  const ganStd = roundMoney(0.20 * (matStd + moStd));
+  const totalStandard = roundMoney(matStd + moStd + ganStd);
 
   // Opción Económica: Materiales -10%, MO base (si está activa), margen 12%
-  const matBaseEcon = totalMatBase * 0.90;
-  const mermaEcon = matBaseEcon * desp;
-  const matEcon = matBaseEcon + mermaEcon;
-  const moEcon = S.incluirMO ? totalMO : 0;
-  const ganEcon = 0.12 * (matEcon + moEcon);
-  const totalEcon = matEcon + moEcon + ganEcon;
+  const matBaseEcon = roundMoney(totalMatBase * 0.90);
+  const mermaEcon = roundMoney(matBaseEcon * desp);
+  const matEcon = roundMoney(matBaseEcon + mermaEcon);
+  const moEcon = S.incluirMO ? roundMoney(totalMO) : 0;
+  const ganEcon = roundMoney(0.12 * (matEcon + moEcon));
+  const totalEcon = roundMoney(matEcon + moEcon + ganEcon);
 
   // Opción Premium: Materiales 1ª línea (+30%), MO certificada (+15%), margen 22%
-  const matBasePremium = totalMatBase * 1.30;
-  const mermaPremium = matBasePremium * desp;
-  const matPremium = matBasePremium + mermaPremium;
-  const moPremium = S.incluirMO ? Math.round(totalMO * 1.15) : 0;
-  const ganPremium = 0.22 * (matPremium + moPremium);
-  const totalPremium = matPremium + moPremium + ganPremium;
+  const matBasePremium = roundMoney(totalMatBase * 1.30);
+  const mermaPremium = roundMoney(matBasePremium * desp);
+  const matPremium = roundMoney(matBasePremium + mermaPremium);
+  const moPremium = S.incluirMO ? roundMoney(totalMO * 1.15) : 0;
+  const ganPremium = roundMoney(0.22 * (matPremium + moPremium));
+  const totalPremium = roundMoney(matPremium + moPremium + ganPremium);
 
   const isEn = S.lang === 'en';
 
@@ -1951,7 +1991,7 @@ function topbar() {
 function mobHeader(inSimulator = false) {
   const cInfo = COUNTRIES[S.country];
   return `
-    <div class="topbar mobile-only" style="${inSimulator ? 'display:flex !important;' : 'display:none;'}">
+    <div class="topbar mobile-only no-print" style="${inSimulator ? 'display:flex !important;' : 'display:none;'}">
       <div style="display:flex;align-items:center;gap:8px;">
         ${S.paso > 1 ? `<button class="btn btn-ghost btn-sm no-print" onclick="goStep(${S.paso - 1})" style="padding:5px 8px;">${ic('arrow-left', 14)}</button>` : ''}
         <div style="display:flex;align-items:center;gap:6px;">
@@ -2217,11 +2257,12 @@ function itemRow(item) {
             </div>
             <div style="font-size:11px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               ${item.groupName ? `<span class="chip" style="font-size:9.5px;background:var(--surface2);padding:1px 6px;">${esc(item.groupName)}</span>` : ''}
-              <span>${curFmt(unitMat)} mat · ${curFmt(unitMO)} m.o. / ${item.unidad}</span>
+              <span>${curFmt(unitMat)} / ${item.unidad} · Insumo neto</span>
             </div>
           </div>
           <div style="text-align:right;">
-            <div style="font-size:14px;font-weight:900;color:var(--text);">${curFmt(item.total)}</div>
+            <div style="font-size:14px;font-weight:900;color:var(--text);">${curFmt(item.matBase !== undefined ? item.matBase : roundMoney(item.qty * unitMat))}</div>
+            <div style="font-size:9.5px;color:var(--text4);">sin merma</div>
           </div>
         </div>
 
@@ -2300,16 +2341,17 @@ function paso3() {
 
       <!-- Ficha de Cliente y Obra -->
       <div class="card print-card" style="padding:12px 14px;margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div style="min-width:180px;flex:1;">
             <div style="font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">${t('client_quote_label')}</div>
-            <div style="font-size:14px;font-weight:800;color:var(--text);">${esc(S.cliente.nombre) || t('client_particular')}</div>
-            ${S.cliente.dir ? `<div style="font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:4px;margin-top:2px;">${ic('map-pin', 11)} ${esc(S.cliente.dir)}</div>` : ''}
+            <div style="font-size:14px;font-weight:800;color:var(--text);">${esc(cleanClientText(S.cliente.nombre)) || t('client_particular')}</div>
+            ${cleanClientText(S.cliente.dir) ? `<div style="font-size:11.5px;color:var(--text3);display:flex;align-items:center;gap:4px;margin-top:3px;">${ic('map-pin', 11)} <span>${esc(cleanClientText(S.cliente.dir))}</span></div>` : ''}
           </div>
           <div style="text-align:right;">
             <div style="font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">${t('issue_date')}</div>
             <div style="font-size:12px;font-weight:700;color:var(--text);">${fecha}</div>
             <div style="font-size:10.5px;color:var(--text3);margin-top:2px;">${t('validity_label')}</div>
+            <div style="font-size:10px;color:var(--text4);margin-top:2px;">Ref. insumos: ${S.preciosRefFecha || '2026-11-27'} (${S.preciosMoneda || 'ARS'})</div>
           </div>
         </div>
       </div>
@@ -2373,24 +2415,30 @@ function paso3() {
             <tr style="border-bottom:1.5px solid var(--border);color:var(--text3);text-align:left;">
               <th style="padding:6px 0;font-weight:700;">${t('col_task')}</th>
               <th style="padding:6px 8px;text-align:center;font-weight:700;">${t('col_qty')}</th>
-              <th style="padding:6px 0;text-align:right;font-weight:700;">${t('col_subtotal')}</th>
+              <th style="padding:6px 0;text-align:right;font-weight:700;">Subtotal Neto</th>
             </tr>
           </thead>
           <tbody>
-            ${S.items.map(item => `
+            ${S.items.map(item => {
+              const unitMat = item.unitMat || 0;
+              const neto = item.matBase !== undefined ? item.matBase : roundMoney(item.qty * unitMat);
+              return `
               <tr style="border-bottom:1px solid var(--border);">
                 <td style="padding:8px 0;color:var(--text);font-weight:600;">
-                  ${esc(item.nombre)}
-                  ${item.groupName ? `<span style="font-size:10px;color:var(--text4);margin-left:5px;">(${esc(item.groupName)})</span>` : ''}
+                  <div>${esc(item.nombre)}</div>
+                  <div style="font-size:10px;color:var(--text4);font-weight:500;">
+                    P. Unit.: ${curFmt(unitMat)} / ${esc(item.unidad)}${item.groupName ? ` · ${esc(item.groupName)}` : ''}
+                  </div>
                 </td>
-                <td style="padding:8px;text-align:center;color:var(--text3);">
-                  ${fd(item.qty)} ${item.unidad}
+                <td style="padding:8px;text-align:center;color:var(--text3);white-space:nowrap;">
+                  ${Number.isInteger(item.qty) ? item.qty : fd(item.qty)} ${esc(item.unidad)}
                 </td>
-                <td style="padding:8px 0;text-align:right;font-weight:700;color:var(--text);">
-                  ${curFmt(item.total)}
+                <td style="padding:8px 0;text-align:right;font-weight:700;color:var(--text);white-space:nowrap;">
+                  ${curFmt(neto)}
                 </td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -2413,39 +2461,43 @@ function paso3() {
         </div>
 
         <div style="background:var(--surface2);border-radius:12px;padding:12px 14px;margin:14px 0;font-size:12px;">
-          <div style="font-size:11px;font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:11px;font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span>Desglose Transparente de Costos</span>
-            <span class="chip" style="font-size:9.5px;padding:1px 6px;">
-              ${chosen.incluirMO && chosen.mo > 0 ? 'Materiales + Mano de Obra' : 'Solo Materiales'}
+            <span class="chip" style="font-size:9.5px;padding:2px 7px;background:${chosen.incluirMO ? 'var(--accent-bg)' : 'var(--warning-bg)'};color:${chosen.incluirMO ? 'var(--accent)' : 'var(--warning)'};">
+              ${chosen.incluirMO ? '✓ Mano de Obra: ACTIVADA' : '✕ Mano de Obra: DESACTIVADA (Solo Materiales)'}
             </span>
           </div>
 
-          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
-            <span style="color:var(--text2);">${t('mat_insumos')} (Cómputo neto):</span>
-            <span style="color:var(--text);font-weight:700;">${curFmt(chosen.matBase)}</span>
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
+            <span style="color:var(--text2);">${t('mat_insumos')} (Cómputo neto${curKey === 'economica' ? ' · −10% ahorro' : curKey === 'premium' ? ' · +30% 1ª línea' : ''}):</span>
+            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.matBase)}</span>
           </div>
 
-          <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
             <span style="color:var(--text2);">+ Merma técnica de obra (${chosen.despPct}%):</span>
-            <span style="color:var(--text);font-weight:700;">${curFmt(chosen.merma)}</span>
+            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.merma)}</span>
           </div>
 
-          ${chosen.incluirMO && chosen.mo > 0 ? `
-            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+          ${chosen.incluirMO ? `
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
               <span style="color:var(--text2);">
-                + ${t('mo_especializada')} (${chosen.moConcepto || 'Global / Conjunto'}):
+                + Mano de obra (${esc(chosen.moConcepto || 'Global / Conjunto')})${curKey === 'premium' && chosen.mo > 0 ? ' · +15% cert.' : ''}:
               </span>
-              <span style="color:var(--text);font-weight:700;">${curFmt(chosen.mo)}</span>
+              <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.mo)}</span>
             </div>
-          ` : ''}
+          ` : `
+            <div style="margin:6px 0;padding:6px 10px;background:#fffbeb;border-left:3px solid #f59e0b;border-radius:4px;font-size:11px;color:#92400e;">
+              ⚠️ <b>Mano de obra NO incluida:</b> Este presupuesto cotiza únicamente materiales e insumos.
+            </div>
+          `}
 
-          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;gap:8px;">
             <span style="color:var(--text2);">+ Margen operativo, herramental y beneficio (${chosen.margenPct}%):</span>
-            <span style="color:var(--text);font-weight:700;">${curFmt(chosen.gan)}</span>
+            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.gan)}</span>
           </div>
 
           <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border);">
-            <span style="color:var(--text3);">${t('garantia_formal')}:</span>
+            <span style="color:var(--text3);">${t('garantia_formal')}</span>
             <span style="color:${activeColor};font-weight:800;">${chosen.warranty} ✓</span>
           </div>
         </div>
@@ -2557,20 +2609,20 @@ function catalogModal() {
   const desp = S.cliente.desp || 0.10;
   const country = S.country;
 
-  // Compute live totals from S.catalogSelections
-  let liveMat = 0, liveMO = 0, liveCount = 0;
+  // Compute live material totals from S.catalogSelections (MO se configura globalmente en Paso 2)
+  let liveMatBase = 0, liveCount = 0;
   catalog.groups.forEach(group => {
     group.items.forEach(item => {
       const q = S.catalogSelections[item.id] || 0;
       if (q > 0) {
         liveCount++;
         const p = item.prices[country] || item.prices.ar;
-        liveMat += q * p.mat * (1 + desp);
-        liveMO += q * p.mo;
+        liveMatBase += roundMoney(q * p.mat);
       }
     });
   });
-  const liveTotal = (liveMat + liveMO) * 1.20; // 20% margin standard
+  const liveMerma = roundMoney(liveMatBase * desp);
+  const liveTotal = roundMoney(liveMatBase + liveMerma);
 
   // Filter groups if a specific group tab is selected
   const activeGroupId = S.catalogActiveGroup || 'all';
@@ -2701,15 +2753,15 @@ function catalogModal() {
         <div class="catalog-footer-sticky" id="cat-modal-summary">
           <div style="background:var(--surface2);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:11.5px;">
             <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-              <span style="color:var(--text3);">Materiales (${(desp * 100).toFixed(0)}% merma):</span>
-              <span style="color:var(--text);font-weight:700;">${curFmt(liveMat)}</span>
+              <span style="color:var(--text3);">Materiales neto (${liveCount} ítems):</span>
+              <span style="color:var(--text);font-weight:700;">${curFmt(liveMatBase)}</span>
             </div>
             <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-              <span style="color:var(--text3);">Mano de obra recomendada:</span>
-              <span style="color:var(--text);font-weight:700;">${curFmt(liveMO)}</span>
+              <span style="color:var(--text3);">+ Merma técnica (${(desp * 100).toFixed(0)}%):</span>
+              <span style="color:var(--text);font-weight:700;">${curFmt(liveMerma)}</span>
             </div>
             <div style="display:flex;justify-content:space-between;padding-top:4px;border-top:1px solid var(--border);">
-              <span style="color:var(--text);font-weight:800;">Total Estimado (${liveCount} ítems):</span>
+              <span style="color:var(--text);font-weight:800;">Subtotal Insumos (${liveCount} ítems):</span>
               <span style="color:var(--accent);font-weight:900;font-size:13.5px;">${curFmt(liveTotal)}</span>
             </div>
           </div>
@@ -2835,34 +2887,34 @@ function updateCatalogFooterLive() {
   const desp = S.cliente.desp || 0.10;
   const country = S.country;
 
-  let liveMat = 0, liveMO = 0, liveCount = 0;
+  let liveMatBase = 0, liveCount = 0;
   catalog.groups.forEach(group => {
     group.items.forEach(item => {
       const q = S.catalogSelections[item.id] || 0;
       if (q > 0) {
         liveCount++;
         const p = item.prices[country] || item.prices.ar;
-        liveMat += q * p.mat * (1 + desp);
-        liveMO += q * p.mo;
+        liveMatBase += roundMoney(q * p.mat);
       }
     });
   });
-  const liveTotal = (liveMat + liveMO) * 1.20;
+  const liveMerma = roundMoney(liveMatBase * desp);
+  const liveTotal = roundMoney(liveMatBase + liveMerma);
 
   const footer = $('cat-modal-summary');
   if (footer) {
     footer.innerHTML = `
       <div style="background:var(--surface2);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:11.5px;">
         <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-          <span style="color:var(--text3);">Materiales (${(desp * 100).toFixed(0)}% merma):</span>
-          <span style="color:var(--text);font-weight:700;">${curFmt(liveMat)}</span>
+          <span style="color:var(--text3);">Materiales neto (${liveCount} ítems):</span>
+          <span style="color:var(--text);font-weight:700;">${curFmt(liveMatBase)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-          <span style="color:var(--text3);">Mano de obra recomendada:</span>
-          <span style="color:var(--text);font-weight:700;">${curFmt(liveMO)}</span>
+          <span style="color:var(--text3);">+ Merma técnica (${(desp * 100).toFixed(0)}%):</span>
+          <span style="color:var(--text);font-weight:700;">${curFmt(liveMerma)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;padding-top:4px;border-top:1px solid var(--border);">
-          <span style="color:var(--text);font-weight:800;">Total Estimado (${liveCount} ítems):</span>
+          <span style="color:var(--text);font-weight:800;">Subtotal Insumos (${liveCount} ítems):</span>
           <span style="color:var(--accent);font-weight:900;font-size:13.5px;">${curFmt(liveTotal)}</span>
         </div>
       </div>
@@ -2894,15 +2946,15 @@ function confirmCatalogModal() {
       
       if (qty > 0) {
         const p = cItem.prices[country] || cItem.prices.ar;
-        const subtMat = qty * p.mat * (1 + desp);
-        const subtMO = qty * p.mo;
-        const gan = 0.20 * (subtMat + subtMO);
-        const total = subtMat + subtMO + gan;
+        const matBase = roundMoney(qty * p.mat);
+        const merma = roundMoney(matBase * desp);
+        const subtMat = roundMoney(matBase + merma);
 
         const itemData = {
           id: existingIdx >= 0 ? S.items[existingIdx].id : ++S._id,
           catId: S.catSel,
           catalogId: cItem.id,
+          jsonId: cItem.jsonId || null,
           nombre: isEn ? cItem.name_en : cItem.name,
           nombre_es: cItem.name,
           nombre_en: cItem.name_en,
@@ -2910,11 +2962,13 @@ function confirmCatalogModal() {
           qty: qty,
           unidad: cItem.unit,
           unitMat: p.mat,
-          unitMO: p.mo,
+          unitMO: 0,
+          matBase,
+          merma,
           subtMat,
-          subtMO,
-          gan,
-          total,
+          subtMO: 0,
+          gan: 0,
+          total: matBase,
           opts: { catalogId: cItem.id }
         };
 
@@ -3050,15 +3104,20 @@ function triggerFieldValidationError(el) {
 ═══════════════════════════════════════════════════════════ */
 function waMsg(nro, fecha) {
   const chosen = S.presup[S.finalOption || 'standard'] || S.presup.standard;
-  const lineas = S.items.map(i => `  • ${i.nombre}: ${fd(i.qty)} ${i.unidad}`).join('\n');
+  const lineas = S.items.map(i => `  • ${i.nombre}: ${Number.isInteger(i.qty) ? i.qty : fd(i.qty)} ${i.unidad}`).join('\n');
   const headerBrand = S.isPro && S.brand.name ? `🏢 *${S.brand.name.toUpperCase()}*\n` : '';
+  const cliNombre = cleanClientText(S.cliente.nombre) || (S.lang === 'en' ? 'Private Client' : 'Cliente Particular');
+  const cliDir = cleanClientText(S.cliente.dir);
 
   if (S.lang === 'en') {
+    const moLineEn = chosen.incluirMO
+      ? `👷 Labor (${chosen.moConcepto || 'Scope'}): ${curFmt(chosen.mo)}`
+      : `ℹ️ Labor: Not included (Materials only)`;
     return `${headerBrand}🔨 *JOB ESTIMATE · ${chosen.name.toUpperCase()}*
 ━━━━━━━━━━━━━━━━━━━━
 📋 No. ${nro} | 📅 ${fecha}
-👤 Client: ${S.cliente.nombre || '—'}
-${S.cliente.dir ? `📍 Job site: ${S.cliente.dir}\n` : ''}
+👤 Client: ${cliNombre}
+${cliDir ? `📍 Job site: ${cliDir}\n` : ''}
 *COMPUTED SCOPE OF WORK:*
 ${lineas}
 
@@ -3068,8 +3127,10 @@ ${chosen.icon} *SELECTED PROPOSAL:*
 📝 ${chosen.desc}
 🛡️ Formal warranty: *${chosen.warranty}*
 ━━━━━━━━━━━━━━━━━━━━
-📦 Materials:   ${curFmt(chosen.mat)}
-👷 Labor:       ${curFmt(chosen.mo)}
+📦 Net Materials: ${curFmt(chosen.matBase)}
+📐 Waste (${chosen.despPct}%):   ${curFmt(chosen.merma)}
+${moLineEn}
+📊 Margin (${chosen.margenPct}%):   ${curFmt(chosen.gan)}
 💰 *TOTAL AMOUNT: ${curFmt(chosen.total)}*
 ━━━━━━━━━━━━━━━━━━━━
 
@@ -3080,11 +3141,15 @@ ${chosen.icon} *SELECTED PROPOSAL:*
 _Professional estimate generated with PresupuestAPP_`;
   }
 
+  const moLineEs = chosen.incluirMO
+    ? `👷 Mano de obra (${chosen.moConcepto || 'Conjunto'}): ${curFmt(chosen.mo)}`
+    : `ℹ️ Mano de obra: No incluida (solo materiales)`;
+
   return `${headerBrand}🔨 *PRESUPUESTO DE OBRA · ${chosen.name.toUpperCase()}*
 ━━━━━━━━━━━━━━━━━━━━
 📋 N° ${nro} | 📅 ${fecha}
-👤 Cliente: ${S.cliente.nombre || '—'}
-${S.cliente.dir ? `📍 Obra: ${S.cliente.dir}\n` : ''}
+👤 Cliente: ${cliNombre}
+${cliDir ? `📍 Obra: ${cliDir}\n` : ''}
 *TRABAJOS Y MATERIALES COMPUTADOS:*
 ${lineas}
 
@@ -3094,8 +3159,10 @@ ${chosen.icon} *PROPUESTA SELECCIONADA:*
 📝 ${chosen.desc}
 🛡️ Garantía formal: *${chosen.warranty}*
 ━━━━━━━━━━━━━━━━━━━━
-📦 Materiales:   ${curFmt(chosen.mat)}
-👷 Mano de obra: ${curFmt(chosen.mo)}
+📦 Materiales neto: ${curFmt(chosen.matBase)}
+📐 Merma (${chosen.despPct}%):     ${curFmt(chosen.merma)}
+${moLineEs}
+📊 Margen (${chosen.margenPct}%):    ${curFmt(chosen.gan)}
 💰 *TOTAL FINAL: ${curFmt(chosen.total)}*
 ━━━━━━━━━━━━━━━━━━━━
 
@@ -3113,14 +3180,14 @@ function attachEvents() {
   const inpName = $('inp-name');
   if (inpName) {
     inpName.addEventListener('input', () => {
-      S.cliente.nombre = inpName.value;
+      S.cliente.nombre = inpName.value.replace(/[\u0000-\u001F\u007F]/g, '');
       saveActiveDraft();
     });
   }
   const inpDir = $('inp-dir');
   if (inpDir) {
     inpDir.addEventListener('input', () => {
-      S.cliente.dir = inpDir.value;
+      S.cliente.dir = inpDir.value.replace(/[\u0000-\u001F\u007F]/g, '');
       saveActiveDraft();
     });
   }
@@ -3143,8 +3210,8 @@ function navStep(n) {
 }
 
 function go2() {
-  const name = $('inp-name')?.value?.trim();
-  const dir = $('inp-dir')?.value?.trim() || '';
+  const name = cleanClientText($('inp-name')?.value);
+  const dir = cleanClientText($('inp-dir')?.value);
   if (!name) {
     const el = $('inp-name');
     if (el) triggerFieldValidationError(el);
@@ -3231,6 +3298,11 @@ function saveCurrentProject() {
     items: [ ...S.items ],
     dualMode: S.dualMode,
     finalOption: S.finalOption || 'standard',
+    incluirMO: S.incluirMO,
+    montoMOGlobal: S.montoMOGlobal,
+    moModo: S.moModo,
+    moRubros: S.moRubros,
+    moConcepto: S.moConcepto,
     totals: {
       standard: S.presup?.standard?.total || 0,
       economica: S.presup?.economica?.total || 0,
@@ -3258,6 +3330,11 @@ function loadProject(id) {
   S.items = [ ...p.items ];
   S.dualMode = p.dualMode !== undefined ? p.dualMode : true;
   if (p.finalOption) S.finalOption = p.finalOption;
+  S.incluirMO = p.incluirMO !== undefined ? p.incluirMO : true;
+  S.montoMOGlobal = parseFloat(p.montoMOGlobal) || 0;
+  S.moModo = p.moModo || 'global';
+  S.moRubros = p.moRubros || { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0 };
+  S.moConcepto = p.moConcepto || 'Mano de obra integral de obra e instalaciones';
   S.currentProjectId = p.id;
   S.paso = S.items.length > 0 ? 2 : 1;
   saveActiveDraft();
@@ -3686,8 +3763,7 @@ function brandModal() {
 
 function pricesModal() {
   const cInfo = COUNTRIES[S.country];
-  const ref = (typeof window !== 'undefined' && window.PRECIOS_REFERENCIA_ARS) ? window.PRECIOS_REFERENCIA_ARS : null;
-  const fecha = ref?.metadata?.fecha_actualizacion || 'Noviembre 2026';
+  const fecha = S.preciosRefFecha || '2026-11-27';
 
   return `
     <div class="modal-overlay no-print" onclick="closePricesOverlay(event)">
@@ -3698,34 +3774,38 @@ function pricesModal() {
             ${ic('sliders', 18)}
           </div>
           <div>
-            <h2 style="font-size:16px;font-weight:900;color:var(--text);">Matriz de Precios Base de Referencia</h2>
+            <h2 style="font-size:16px;font-weight:900;color:var(--text);">Matriz de Precios Base de Materiales</h2>
             <p style="font-size:11.5px;color:var(--text3);">Tarifas vigentes para ${cInfo.name} (${cInfo.symbol}) · Actualizado: ${fecha}</p>
           </div>
         </div>
 
         <div style="padding:10px 12px;background:var(--accent-bg);border-radius:10px;color:var(--accent-h);font-size:11.5px;line-height:1.45;margin-bottom:12px;">
-          💡 <b>¿Dónde editar los precios?</b> Puedes actualizar cualquier costo de materiales o mano de obra abriendo el archivo <code>precios-referencia.js</code> en la raíz del proyecto.
+          💡 <b>Origen de precios:</b> Cargado dinámicamente desde <code>data/precios_presupuestapp.json</code>. La mano de obra se configura por conjunto o monto global en el Paso 2.
         </div>
 
         <div style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:12px;padding-right:4px;">
-          ${Object.entries(CATEGORIES_CATALOG).map(([catKey, cat]) => `
+          ${Object.entries(CATEGORIES_CATALOG).map(([catKey, cat]) => {
+            const allItems = cat.groups.flatMap(g => g.items);
+            return `
             <div style="border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--surface);">
-              <div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+              <div style="font-weight:800;font-size:12.5px;color:var(--text);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 <span>${cat.title}</span>
+                <span style="font-size:10.5px;color:var(--text3);font-weight:600;">${allItems.length} insumos</span>
               </div>
               <div style="display:flex;flex-direction:column;gap:5px;">
-                ${cat.groups.flatMap(g => g.items).slice(0, 5).map(it => {
+                ${allItems.map(it => {
                   const p = it.prices[S.country] || it.prices.ar;
                   return `
-                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:3px 0;border-bottom:1px dashed var(--border);">
-                      <span style="color:var(--text2);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.name} (${it.unit})</span>
-                      <span style="font-weight:700;color:var(--text);">Mat: ${curFmt(p.mat)} | M.O: ${curFmt(p.mo)}</span>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:3px 0;border-bottom:1px dashed var(--border);gap:8px;">
+                      <span style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.name)} (${esc(it.unit)})</span>
+                      <span style="font-weight:700;color:var(--text);white-space:nowrap;">${curFmt(p.mat)} / ${esc(it.unit)}</span>
                     </div>
                   `;
                 }).join('')}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <div style="display:flex;gap:8px;margin-top:16px;">
@@ -3888,6 +3968,11 @@ function newBudget() {
     cliente: { nombre: '', dir: '', desp: 0.10 },
     items: [],
     presup: null,
+    incluirMO: true,
+    montoMOGlobal: 0,
+    moModo: 'global',
+    moRubros: { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0 },
+    moConcepto: 'Mano de obra integral de obra e instalaciones',
     finalOption: 'standard',
     inflation: 0,
     _id: Date.now(),
@@ -3913,7 +3998,7 @@ let aiSpeechInstance = null;
 function pwaInstallButton() {
   if (!window.__pwaInstallEvent) return '';
   return `
-    <button id="pwa-install-btn"
+    <button id="pwa-install-btn" class="no-print"
       onclick="window.__pwaInstallEvent.prompt(); window.__pwaInstallEvent.userChoice.then(()=>{ window.__pwaInstallEvent=null; render(); });"
       style="position:fixed;bottom:max(84px, calc(74px + env(safe-area-inset-bottom, 0px)));right:max(16px, calc(14px + env(safe-area-inset-right, 0px)));z-index:9998;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:none;border-radius:50px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 4px 20px rgba(245,158,11,0.5);display:flex;align-items:center;gap:6px;animation:fadeInUp .3s ease;"
       title="Instalar PresupuestAPP en tu dispositivo">
@@ -3924,7 +4009,7 @@ function pwaInstallButton() {
 function aiFloatingButton() {
   if (S.aiChatOpen) return '';
   return `
-    <div class="fixed z-[990] flex items-center" style="bottom:max(20px, calc(14px + env(safe-area-inset-bottom, 0px))); right:max(16px, calc(14px + env(safe-area-inset-right, 0px)));">
+    <div class="fixed z-[990] flex items-center no-print" style="bottom:max(20px, calc(14px + env(safe-area-inset-bottom, 0px))); right:max(16px, calc(14px + env(safe-area-inset-right, 0px)));">
       <button onclick="toggleAiChat()" class="ai-fab-btn flex items-center gap-2.5 px-4 py-3 text-white rounded-full font-semibold text-xs sm:text-sm tracking-wide">
         <span class="relative flex h-2.5 w-2.5">
           <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-80"></span>
@@ -4133,13 +4218,13 @@ function renderAiChatMessage(msg, idx, cInfo) {
               <span class="font-bold text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                 ${ic('hard-hat', 13)} Mano de Obra por Conjunto / Ambiente
               </span>
-              <span class="text-xs text-amber-900 dark:text-amber-200 font-black">${cInfo.sym} ${safeFormatNum(msg.laborEstimate.amount)}</span>
+              <span class="text-xs text-amber-900 dark:text-amber-200 font-black">${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum(msg.laborEstimate.amount)}</span>
             </div>
             <div class="text-[11px] text-slate-700 dark:text-slate-300 mb-2.5 leading-relaxed">
               Alcance: <b>${escapeHtml(msg.laborEstimate.scope || 'Trabajo completo')}</b>
             </div>
             <button onclick="applyAiLaborToBudget(${idx})" class="w-full py-2 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
-              ${ic('check-circle', 14)} Aplicar esta Mano de Obra al Presupuesto (${cInfo.sym} ${safeFormatNum(msg.laborEstimate.amount)})
+              ${ic('check-circle', 14)} Aplicar esta Mano de Obra al Presupuesto (${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum(msg.laborEstimate.amount)})
             </button>
           </div>
         ` : ''}
@@ -4151,7 +4236,7 @@ function renderAiChatMessage(msg, idx, cInfo) {
               <span class="font-bold text-[11px] text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                 ${ic('calculator', 13)} Partidas de Materiales (${msg.items.length})
               </span>
-              <span class="text-[10px] text-slate-500 font-semibold">${cInfo.sym} ${safeFormatNum(calcAiItemsTotal(msg.items))}</span>
+              <span class="text-[10px] text-slate-500 font-semibold">${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum(calcAiItemsTotal(msg.items))}</span>
             </div>
 
             <div class="space-y-1.5 max-h-[160px] overflow-y-auto pr-1 text-[11px]">
@@ -4162,7 +4247,7 @@ function renderAiChatMessage(msg, idx, cInfo) {
                     <span class="text-[10px] text-slate-400 block">${it.qty} ${it.unit}</span>
                   </div>
                   <div class="text-right shrink-0">
-                    <span class="font-bold text-slate-700 dark:text-slate-300">${cInfo.sym} ${safeFormatNum((it.unitPrice || 0) * (it.qty || 1))}</span>
+                    <span class="font-bold text-slate-700 dark:text-slate-300">${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum((it.unitPrice || 0) * (it.qty || 1))}</span>
                   </div>
                 </div>
               `).join('')}
@@ -4253,7 +4338,8 @@ async function sendAiMessage() {
     S.aiMessages.push({
       role: 'assistant',
       text: result.text,
-      items: result.items
+      items: result.items,
+      laborEstimate: result.laborEstimate || null
     });
   } catch (err) {
     console.error('Error in AI Assistant:', err);
@@ -4336,26 +4422,29 @@ function toggleSpeechRecognition() {
 /* ─── GOOGLE GEMINI API CONNECTOR ────────────────────────── */
 async function callGeminiApi(prompt) {
   const cInfo = COUNTRIES[S.country] || COUNTRIES.ar;
+  const cSym = cInfo.sym || cInfo.symbol || '$';
+  const cCurr = cInfo.curr || cInfo.code || 'ARS';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(S.geminiApiKey);
+
+  const itemsSummary = S.items.length > 0
+    ? S.items.map(it => `- ${it.nombre}: ${it.qty} ${it.unidad}`).join('\n')
+    : '(Sin ítems cargados aún en el cómputo)';
 
   const fence = '```';
   const systemInstruction = 'Eres el Asistente Técnico y Estimador de Presupuestos de Obras de PresupuestAPP.\n' +
-    'País del usuario: ' + S.country.toUpperCase() + ' (Moneda: ' + cInfo.sym + ' ' + cInfo.curr + ').\n' +
-    'Tu función es asesorar de forma amable, experta y concisa sobre materiales, mermas (+10% estándar) y mano de obra necesaria para la obra o reforma consultada.\n' +
-    'SIEMPRE debes incluir al final de tu respuesta un bloque JSON estricto con las partidas calculadas con el siguiente formato exacto:\n' +
+    'País del usuario: ' + S.country.toUpperCase() + ' (Moneda: ' + cSym + ' ' + cCurr + ').\n' +
+    'Ítems actualmente cargados en el cómputo:\n' + itemsSummary + '\n\n' +
+    'REGLA CLAVE DE MANO DE OBRA: Nunca cotices mano de obra pegada a cada tornillo o material suelto. ' +
+    'Los materiales llevan laborUnitPrice: 0. La mano de obra se estima como un CONJUNTO INTEGRAL por ambiente, rubro o instalación completa (por ej. habitación, baño o cantidad de bocas).\n' +
+    'Cuando corresponda listar materiales, incluye al final un bloque:\n' +
     fence + 'json:items\n' +
-    '[\n' +
-    '  {\n' +
-    '    "name": "Nombre descriptivo del material o mano de obra",\n' +
-    '    "unit": "m / m2 / un / kg / L / kit",\n' +
-    '    "qty": 10,\n' +
-    '    "unitPrice": 1200,\n' +
-    '    "laborUnitPrice": 800,\n' +
-    '    "category": "electricidad | paredes | plomeria | pintura | libre"\n' +
-    '  }\n' +
-    ']\n' +
+    '[{"name": "Material", "unit": "u / m / m² / kg / bolsa", "qty": 10, "unitPrice": 1200, "laborUnitPrice": 0, "category": "electricidad | paredes | plomeria | pintura | libre"}]\n' +
     fence + '\n' +
-    'Usa valores monetarios realistas acorde al país (' + cInfo.sym + ' ' + cInfo.curr + ').';
+    'Y siempre que el usuario consulte o implique mano de obra, incluye también un bloque:\n' +
+    fence + 'json:labor\n' +
+    '{"amount": 180000, "scope": "Descripción breve del trabajo completo por conjunto/ambiente"}\n' +
+    fence + '\n' +
+    'Usa valores monetarios realistas acorde al país (' + cSym + ' ' + cCurr + ').';
 
   const payload = {
     contents: [
@@ -4377,33 +4466,55 @@ async function callGeminiApi(prompt) {
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
-  // Extract JSON items block if present
   let items = [];
+  let laborEstimate = null;
   let displayText = rawText;
 
-  const jsonRegex = new RegExp('```(?:json:items|json)?\\s*([\\s\\S]*?)```', 'i');
-  const jsonMatch = rawText.match(jsonRegex);
-  if (jsonMatch) {
+  const itemsRegex = new RegExp('```json:items\\s*([\\s\\S]*?)```', 'i');
+  const genericJsonRegex = new RegExp('```json\\s*([\\s\\S]*?)```', 'i');
+  const itemsMatch = rawText.match(itemsRegex) || rawText.match(genericJsonRegex);
+  if (itemsMatch) {
     try {
-      const parsed = JSON.parse(jsonMatch[1].trim());
-      if (Array.isArray(parsed)) items = parsed;
-      displayText = rawText.replace(jsonMatch[0], '').trim();
+      const parsed = JSON.parse(itemsMatch[1].trim());
+      if (Array.isArray(parsed)) {
+        items = parsed.map(x => ({ ...x, laborUnitPrice: 0 }));
+        displayText = displayText.replace(itemsMatch[0], '').trim();
+      }
     } catch (e) {
       console.warn('Could not parse JSON items from Gemini response:', e);
     }
   }
 
-  if (items.length === 0) {
-    items = localFallbackItems(prompt);
+  const laborRegex = new RegExp('```json:labor\\s*([\\s\\S]*?)```', 'i');
+  const laborMatch = rawText.match(laborRegex);
+  if (laborMatch) {
+    try {
+      const parsedLabor = JSON.parse(laborMatch[1].trim());
+      if (parsedLabor && typeof parsedLabor.amount !== 'undefined') {
+        laborEstimate = {
+          amount: Math.round(parseFloat(parsedLabor.amount) || 0),
+          scope: parsedLabor.scope || 'Mano de obra integral por conjunto'
+        };
+      }
+      displayText = displayText.replace(laborMatch[0], '').trim();
+    } catch (e) {
+      console.warn('Could not parse JSON labor from Gemini response:', e);
+    }
   }
 
-  return { text: displayText, items };
+  return { text: displayText, items, laborEstimate };
 }
 
 /* ─── MOTOR LOCAL INTELIGENTE (OFFLINE / SIN API KEY) ────── */
 async function localAiParser(prompt) {
   const lower = prompt.toLowerCase();
-  const cInfo = COUNTRIES[S.country] || COUNTRIES.ar;
+  const rawCInfo = COUNTRIES[S.country] || COUNTRIES.ar;
+  const cInfo = {
+    ...rawCInfo,
+    sym: rawCInfo.sym || rawCInfo.symbol || '$',
+    curr: rawCInfo.curr || rawCInfo.code || 'ARS',
+    mult: rawCInfo.mult || (S.country === 'ar' ? 1 : 0.001)
+  };
 
   // Extraer números de cantidad o medidas (ej: 4x4, 15m2, 8 bocas)
   const roomMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*[xX*]\s*(\d+(?:[.,]\d+)?)/);
@@ -4414,6 +4525,37 @@ async function localAiParser(prompt) {
   let explanation = '';
   let items = [];
   let laborEstimate = null;
+
+  // Si consulta por los ítems ya cargados en el cómputo actual:
+  const asksComputed = lower.includes('cargados') || lower.includes('cómputo') || lower.includes('computo') || lower.includes('presupuesto actual');
+  if (asksComputed && S.items && S.items.length > 0) {
+    const byCat = { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0, libre: 0 };
+    S.items.forEach(it => {
+      const cat = byCat[it.catId] !== undefined ? it.catId : 'libre';
+      byCat[cat] += roundMoney(it.matBase || (it.qty * (it.unitMat || 0)));
+    });
+    const estElec = byCat.electricidad > 0 ? Math.max(45000, roundMoney(byCat.electricidad * 0.95)) : 0;
+    const estParedes = byCat.paredes > 0 ? Math.max(60000, roundMoney(byCat.paredes * 0.80)) : 0;
+    const estPlom = byCat.plomeria > 0 ? Math.max(75000, roundMoney(byCat.plomeria * 0.90)) : 0;
+    const estPint = byCat.pintura > 0 ? Math.max(55000, roundMoney(byCat.pintura * 1.15)) : 0;
+    const estLibre = byCat.libre > 0 ? Math.max(30000, roundMoney(byCat.libre * 0.75)) : 0;
+    const totalEst = roundMoney(estElec + estParedes + estPlom + estPint + estLibre);
+    const rubrosActivos = [
+      estElec > 0 ? 'Electricidad' : '',
+      estParedes > 0 ? 'Paredes / Albañilería' : '',
+      estPlom > 0 ? 'Sanitarios' : '',
+      estPint > 0 ? 'Pintura' : '',
+      estLibre > 0 ? 'Partidas varias' : ''
+    ].filter(Boolean).join(', ');
+    return {
+      text: `Analicé los **${S.items.length} ítems** cargados en tu cómputo (${rubrosActivos}). Como referencia global por conjunto de obra e instalación completa, estimo una mano de obra integral de **${cInfo.sym} ${safeFormatNum(totalEst)}**. Puedes aplicarla directamente con el botón de abajo.`,
+      items: [],
+      laborEstimate: {
+        amount: totalEst,
+        scope: `Mano de obra integral (${rubrosActivos})`
+      }
+    };
+  }
 
   if (lower.includes('luz') || lower.includes('boca') || lower.includes('electr') || lower.includes('enchufe') || lower.includes('toma') || lower.includes('termica') || lower.includes('cable')) {
     category = 'electricidad';
@@ -4519,7 +4661,7 @@ function getCatPrice(category, itemId, type) {
   const cat = CATEGORIES_CATALOG[category];
   if (!cat) return 1000;
   for (const grp of cat.groups) {
-    const it = grp.items.find(i => i.id === itemId);
+    const it = grp.items.find(i => i.id === itemId || i.jsonId === itemId);
     if (it) {
       const prices = it.prices[S.country] || it.prices.ar;
       return type === 'mat' ? prices.mat : prices.mo;
@@ -4529,9 +4671,10 @@ function getCatPrice(category, itemId, type) {
 }
 
 function localFallbackItems(prompt) {
-  const cInfo = COUNTRIES[S.country] || COUNTRIES.ar;
+  const rawC = COUNTRIES[S.country] || COUNTRIES.ar;
+  const mult = rawC.mult || (S.country === 'ar' ? 1 : 0.001);
   return [
-    { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'gl', qty: 1, unitPrice: Math.round(cInfo.mult * 9000), laborUnitPrice: Math.round(cInfo.mult * 7000), category: 'libre' }
+    { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'gl', qty: 1, unitPrice: Math.round(mult * 9000), laborUnitPrice: 0, category: 'libre' }
   ];
 }
 
@@ -4546,13 +4689,9 @@ function addAiItemsToBudget(msgIndex) {
   msg.items.forEach(it => {
     const qty = it.qty || 1;
     const unitMat = it.unitPrice || 0;
-    const unitMO = it.laborUnitPrice || 0;
-    const matBase = qty * unitMat;
-    const merma = matBase * desp;
-    const subtMat = matBase + merma;
-    const subtMO = qty * unitMO;
-    const gan = 0.20 * (subtMat + subtMO);
-    const total = subtMat + subtMO + gan;
+    const matBase = roundMoney(qty * unitMat);
+    const merma = roundMoney(matBase * desp);
+    const subtMat = roundMoney(matBase + merma);
 
     S.items.push({
       id: ++S._id,
@@ -4565,13 +4704,13 @@ function addAiItemsToBudget(msgIndex) {
       qty: qty,
       unidad: it.unit || 'u',
       unitMat,
-      unitMO,
+      unitMO: 0,
       matBase,
       merma,
       subtMat,
-      subtMO,
-      gan,
-      total,
+      subtMO: 0,
+      gan: 0,
+      total: matBase,
       opts: {}
     });
   });
