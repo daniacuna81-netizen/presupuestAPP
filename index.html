@@ -6,7 +6,6 @@
   <title>PresupuestAPP — SaaS Obras & Servicios B2B</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="precios-referencia.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -753,15 +752,8 @@ function saveActiveDraft() {
     const draft = {
       cliente: S.cliente,
       items: S.items,
-      dualMode: S.dualMode,
-      finalOption: S.finalOption || 'standard',
       paso: S.paso,
       currentProjectId: S.currentProjectId,
-      incluirMO: S.incluirMO,
-      montoMOGlobal: S.montoMOGlobal,
-      moModo: S.moModo,
-      moRubros: S.moRubros,
-      moConcepto: S.moConcepto,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem('presupuestapp_active_draft', JSON.stringify(draft));
@@ -782,7 +774,7 @@ const COUNTRIES = {
     id: 'ar', name: 'Argentina', flag: '🇦🇷', code: 'ARS', symbol: '$', proPrice: '$ 9.900 / mes',
     fmt: n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n),
     sources: [
-      { name: 'CAMARCO (Cámara Argentina de la Construcción)', url: 'https://www.camarco.org.ar/', desc: 'Índice de Costo de la Construcción y mano de obra UOCRA.' },
+      { name: 'CAMARCO (Cámara Argentina de la Construcción)', url: 'https://www.camarco.org.ar/', desc: 'Índice de Costo de la Construcción y precios de referencia de insumos.' },
       { name: 'Revista Vivienda / Cifras Online', url: 'https://www.vivienda.com.ar/', desc: 'Costos por m² de obra tradicional y construcción en seco.' },
       { name: 'Easy Argentina / Corralón', url: 'https://www.easy.com.ar/', desc: 'Precios retail de placas de yeso, perfiles y cañerías.' },
       { name: 'Reporte Inmobiliario', url: 'https://www.reporteinmobiliario.com/', desc: 'Relevamiento de costos de refacción de baños y cocinas.' }
@@ -886,20 +878,16 @@ function aplicarPreciosAlCatalogo(data) {
         targetGroup = cat.groups.find(g => g.id.includes('herramientas') || g.id.includes('materiales')) || cat.groups[0];
       }
 
-      let defaultMO = 0;
-      if (m.unidad === 'm' || m.unidad === 'm²') defaultMO = Math.round(pMat * 0.55);
-      else if (m.unidad === 'u') defaultMO = Math.round(pMat * 0.45);
-      else defaultMO = 0;
-
       targetGroup.items.push({
         id: m.id,
+        jsonId: m.id,
         name: m.nombre,
         name_en: m.nombre,
         unit: m.unidad || 'u',
         prices: {
-          ar: { mat: pMat, mo: defaultMO },
-          es: { mat: Math.round(pMat / 1000 * 1.1), mo: Math.round(defaultMO / 1000 * 1.5) },
-          us: { mat: Math.round(pMat / 1200 * 1.1), mo: Math.round(defaultMO / 1200 * 1.8) }
+          ar: { mat: pMat },
+          es: { mat: Math.round((pMat / 1000 * 1.1) * 100) / 100 },
+          us: { mat: Math.round((pMat / 1200 * 1.1) * 100) / 100 }
         }
       });
     }
@@ -923,8 +911,9 @@ function aplicarPreciosAlCatalogo(data) {
           it.nombre = jsonItem.nombre;
           it.nombre_es = jsonItem.nombre;
         }
-        it.unitMO = 0;
-        it.subtMO = 0;
+        delete it.unitMO;
+        delete it.subtMO;
+        delete it.gan;
       }
     });
     if (typeof recalc === 'function') recalc();
@@ -990,12 +979,12 @@ const CATEGORIES_CATALOG = {
         name: 'Cajas y Canalizaciones',
         name_en: 'Boxes & Conduits',
         items: [
-          { id: 'elec_caja_octogonal', name: 'Caja octogonal de techo', name_en: 'Octagonal ceiling box', unit: 'u', prices: { ar: { mat: 950, mo: 2500 }, es: { mat: 2.20, mo: 12.00 }, us: { mat: 2.90, mo: 18.00 } } },
-          { id: 'elec_caja_5x10', name: 'Caja rectangular 5x10', name_en: 'Rectangular switch/outlet box 5x10', unit: 'u', prices: { ar: { mat: 850, mo: 2200 }, es: { mat: 1.90, mo: 10.00 }, us: { mat: 2.50, mo: 16.00 } } },
-          { id: 'elec_cano_corrugado', name: 'Caño corrugado (m)', name_en: 'Corrugated conduit pipe (m)', unit: 'm', prices: { ar: { mat: 420, mo: 950 }, es: { mat: 0.85, mo: 4.50 }, us: { mat: 1.10, mo: 6.50 } } },
-          { id: 'elec_cano_rigido_pvc', name: 'Caño rígido PVC (m)', name_en: 'Rigid PVC conduit pipe (m)', unit: 'm', prices: { ar: { mat: 850, mo: 1400 }, es: { mat: 1.80, mo: 6.50 }, us: { mat: 2.40, mo: 9.00 } } },
-          { id: 'elec_tablero_ppal', name: 'Tablero principal (4 a 8 módulos)', name_en: 'Main distribution panel (4-8 modules)', unit: 'u', prices: { ar: { mat: 12500, mo: 16000 }, es: { mat: 35.00, mo: 55.00 }, us: { mat: 45.00, mo: 75.00 } } },
-          { id: 'elec_tablero_sec', name: 'Tablero secundario', name_en: 'Sub-panel distribution box', unit: 'u', prices: { ar: { mat: 8500, mo: 11000 }, es: { mat: 24.00, mo: 40.00 }, us: { mat: 32.00, mo: 55.00 } } }
+          { id: 'elec_caja_octogonal', name: 'Caja octogonal de techo', name_en: 'Octagonal ceiling box', unit: 'u', prices: { ar: { mat: 950 }, es: { mat: 2.20 }, us: { mat: 2.90 } } },
+          { id: 'elec_caja_5x10', name: 'Caja rectangular 5x10', name_en: 'Rectangular switch/outlet box 5x10', unit: 'u', prices: { ar: { mat: 850 }, es: { mat: 1.90 }, us: { mat: 2.50 } } },
+          { id: 'elec_cano_corrugado', name: 'Caño corrugado (m)', name_en: 'Corrugated conduit pipe (m)', unit: 'm', prices: { ar: { mat: 420 }, es: { mat: 0.85 }, us: { mat: 1.10 } } },
+          { id: 'elec_cano_rigido_pvc', name: 'Caño rígido PVC (m)', name_en: 'Rigid PVC conduit pipe (m)', unit: 'm', prices: { ar: { mat: 850 }, es: { mat: 1.80 }, us: { mat: 2.40 } } },
+          { id: 'elec_tablero_ppal', name: 'Tablero principal (4 a 8 módulos)', name_en: 'Main distribution panel (4-8 modules)', unit: 'u', prices: { ar: { mat: 12500 }, es: { mat: 35.00 }, us: { mat: 45.00 } } },
+          { id: 'elec_tablero_sec', name: 'Tablero secundario', name_en: 'Sub-panel distribution box', unit: 'u', prices: { ar: { mat: 8500 }, es: { mat: 24.00 }, us: { mat: 32.00 } } }
         ]
       },
       {
@@ -1003,10 +992,10 @@ const CATEGORIES_CATALOG = {
         name: 'Cableado',
         name_en: 'Wiring & Cables',
         items: [
-          { id: 'elec_cable_1_5', name: 'Cable unipolar 1.5mm² (m)', name_en: 'Single-core wire 1.5mm² (16 AWG) (m)', unit: 'm', prices: { ar: { mat: 220, mo: 450 }, es: { mat: 0.45, mo: 2.50 }, us: { mat: 0.65, mo: 3.50 } } },
-          { id: 'elec_cable_2_5', name: 'Cable unipolar 2.5mm² (m)', name_en: 'Single-core wire 2.5mm² (14 AWG) (m)', unit: 'm', prices: { ar: { mat: 320, mo: 550 }, es: { mat: 0.65, mo: 2.80 }, us: { mat: 0.85, mo: 4.00 } } },
-          { id: 'elec_cable_4', name: 'Cable unipolar 4mm² (m)', name_en: 'Single-core wire 4mm² (12 AWG) (m)', unit: 'm', prices: { ar: { mat: 490, mo: 700 }, es: { mat: 0.95, mo: 3.20 }, us: { mat: 1.30, mo: 4.80 } } },
-          { id: 'elec_cable_tierra', name: 'Cable de tierra 2.5mm² (m)', name_en: 'Grounding wire green/yellow 2.5mm² (m)', unit: 'm', prices: { ar: { mat: 330, mo: 500 }, es: { mat: 0.65, mo: 2.50 }, us: { mat: 0.85, mo: 3.80 } } }
+          { id: 'elec_cable_1_5', name: 'Cable unipolar 1.5mm² (m)', name_en: 'Single-core wire 1.5mm² (16 AWG) (m)', unit: 'm', prices: { ar: { mat: 220 }, es: { mat: 0.45 }, us: { mat: 0.65 } } },
+          { id: 'elec_cable_2_5', name: 'Cable unipolar 2.5mm² (m)', name_en: 'Single-core wire 2.5mm² (14 AWG) (m)', unit: 'm', prices: { ar: { mat: 320 }, es: { mat: 0.65 }, us: { mat: 0.85 } } },
+          { id: 'elec_cable_4', name: 'Cable unipolar 4mm² (m)', name_en: 'Single-core wire 4mm² (12 AWG) (m)', unit: 'm', prices: { ar: { mat: 490 }, es: { mat: 0.95 }, us: { mat: 1.30 } } },
+          { id: 'elec_cable_tierra', name: 'Cable de tierra 2.5mm² (m)', name_en: 'Grounding wire green/yellow 2.5mm² (m)', unit: 'm', prices: { ar: { mat: 330 }, es: { mat: 0.65 }, us: { mat: 0.85 } } }
         ]
       },
       {
@@ -1014,11 +1003,11 @@ const CATEGORIES_CATALOG = {
         name: 'Módulos y Aparamenta',
         name_en: 'Switches, Outlets & Breakers',
         items: [
-          { id: 'elec_mod_interruptor', name: 'Módulo interruptor / tecla', name_en: 'Light switch module (rocker)', unit: 'u', prices: { ar: { mat: 2200, mo: 2500 }, es: { mat: 5.50, mo: 12.00 }, us: { mat: 6.50, mo: 18.00 } } },
-          { id: 'elec_mod_toma_10a', name: 'Módulo toma corriente 10A', name_en: 'Standard 10A wall receptacle module', unit: 'u', prices: { ar: { mat: 2400, mo: 2600 }, es: { mat: 5.80, mo: 12.00 }, us: { mat: 6.80, mo: 18.00 } } },
-          { id: 'elec_mod_toma_20a', name: 'Módulo toma 20A (aire acondicionado/reforzado)', name_en: 'Heavy-duty 20A outlet (AC / high-power)', unit: 'u', prices: { ar: { mat: 3600, mo: 3400 }, es: { mat: 8.50, mo: 15.00 }, us: { mat: 11.00, mo: 22.00 } } },
-          { id: 'elec_termica', name: 'Térmica bipolar 16A/25A', name_en: 'Double-pole miniature circuit breaker 16A/25A', unit: 'u', prices: { ar: { mat: 7500, mo: 5500 }, es: { mat: 14.00, mo: 20.00 }, us: { mat: 18.00, mo: 28.00 } } },
-          { id: 'elec_disyuntor', name: 'Disyuntor diferencial 40A', name_en: 'Residual current circuit breaker 40A (GFCI/RCD)', unit: 'u', prices: { ar: { mat: 21000, mo: 9000 }, es: { mat: 38.00, mo: 30.00 }, us: { mat: 48.00, mo: 42.00 } } }
+          { id: 'elec_mod_interruptor', name: 'Módulo interruptor / tecla', name_en: 'Light switch module (rocker)', unit: 'u', prices: { ar: { mat: 2200 }, es: { mat: 5.50 }, us: { mat: 6.50 } } },
+          { id: 'elec_mod_toma_10a', name: 'Módulo toma corriente 10A', name_en: 'Standard 10A wall receptacle module', unit: 'u', prices: { ar: { mat: 2400 }, es: { mat: 5.80 }, us: { mat: 6.80 } } },
+          { id: 'elec_mod_toma_20a', name: 'Módulo toma 20A (aire acondicionado/reforzado)', name_en: 'Heavy-duty 20A outlet (AC / high-power)', unit: 'u', prices: { ar: { mat: 3600 }, es: { mat: 8.50 }, us: { mat: 11.00 } } },
+          { id: 'elec_termica', name: 'Térmica bipolar 16A/25A', name_en: 'Double-pole miniature circuit breaker 16A/25A', unit: 'u', prices: { ar: { mat: 7500 }, es: { mat: 14.00 }, us: { mat: 18.00 } } },
+          { id: 'elec_disyuntor', name: 'Disyuntor diferencial 40A', name_en: 'Residual current circuit breaker 40A (GFCI/RCD)', unit: 'u', prices: { ar: { mat: 21000 }, es: { mat: 38.00 }, us: { mat: 48.00 } } }
         ]
       },
       {
@@ -1026,10 +1015,10 @@ const CATEGORIES_CATALOG = {
         name: 'Accesorios y Varios',
         name_en: 'Accessories & Misc',
         items: [
-          { id: 'elec_jabalina', name: 'Jabalina con tomacables', name_en: 'Grounding copper rod with clamp', unit: 'u', prices: { ar: { mat: 11500, mo: 12000 }, es: { mat: 22.00, mo: 45.00 }, us: { mat: 28.00, mo: 60.00 } } },
-          { id: 'elec_cinta_aisladora', name: 'Cinta aisladora', name_en: 'PVC electrical insulating tape', unit: 'u', prices: { ar: { mat: 850, mo: 0 }, es: { mat: 1.80, mo: 0 }, us: { mat: 2.50, mo: 0 } } },
-          { id: 'elec_bastidores_tapas', name: 'Bastidores y tapas', name_en: 'Mounting frames and faceplates', unit: 'u', prices: { ar: { mat: 1200, mo: 800 }, es: { mat: 2.50, mo: 4.00 }, us: { mat: 3.50, mo: 6.00 } } },
-          { id: 'elec_grampas', name: 'Abrazaderas / Grampas (pack 10u)', name_en: 'Conduit clamps & brackets (10-pack)', unit: 'u', prices: { ar: { mat: 1500, mo: 1200 }, es: { mat: 3.20, mo: 6.00 }, us: { mat: 4.50, mo: 8.00 } } }
+          { id: 'elec_jabalina', name: 'Jabalina con tomacables', name_en: 'Grounding copper rod with clamp', unit: 'u', prices: { ar: { mat: 11500 }, es: { mat: 22.00 }, us: { mat: 28.00 } } },
+          { id: 'elec_cinta_aisladora', name: 'Cinta aisladora', name_en: 'PVC electrical insulating tape', unit: 'u', prices: { ar: { mat: 850 }, es: { mat: 1.80 }, us: { mat: 2.50 } } },
+          { id: 'elec_bastidores_tapas', name: 'Bastidores y tapas', name_en: 'Mounting frames and faceplates', unit: 'u', prices: { ar: { mat: 1200 }, es: { mat: 2.50 }, us: { mat: 3.50 } } },
+          { id: 'elec_grampas', name: 'Abrazaderas / Grampas (pack 10u)', name_en: 'Conduit clamps & brackets (10-pack)', unit: 'u', prices: { ar: { mat: 1500 }, es: { mat: 3.20 }, us: { mat: 4.50 } } }
         ]
       }
     ]
@@ -1044,11 +1033,11 @@ const CATEGORIES_CATALOG = {
         name: 'Estructura y Placas',
         name_en: 'Framing & Boards',
         items: [
-          { id: 'par_placa_std', name: 'Placa de yeso estándar 12.5mm (u)', name_en: 'Standard drywall gypsum board 12.5mm (1/2")', unit: 'u', prices: { ar: { mat: 6800, mo: 4500 }, es: { mat: 8.50, mo: 16.00 }, us: { mat: 13.50, mo: 22.00 } } },
-          { id: 'par_placa_rh', name: 'Placa de yeso resistente a humedad (RH) (u)', name_en: 'Moisture resistant gypsum board (Greenboard)', unit: 'u', prices: { ar: { mat: 8900, mo: 5200 }, es: { mat: 11.50, mo: 18.00 }, us: { mat: 17.50, mo: 25.00 } } },
-          { id: 'par_montante_70', name: 'Perfil Montante 70mm (u)', name_en: 'Steel stud 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1850, mo: 1600 }, es: { mat: 4.50, mo: 8.00 }, us: { mat: 6.80, mo: 11.00 } } },
-          { id: 'par_solera_70', name: 'Perfil Solera 70mm (u)', name_en: 'Steel track 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1650, mo: 1400 }, es: { mat: 4.10, mo: 7.00 }, us: { mat: 6.20, mo: 9.50 } } },
-          { id: 'par_perfil_omega', name: 'Perfil Omega (u)', name_en: 'Omega furring channel', unit: 'u', prices: { ar: { mat: 1450, mo: 1200 }, es: { mat: 3.80, mo: 6.50 }, us: { mat: 5.50, mo: 8.50 } } }
+          { id: 'par_placa_std', name: 'Placa de yeso estándar 12.5mm (u)', name_en: 'Standard drywall gypsum board 12.5mm (1/2")', unit: 'u', prices: { ar: { mat: 6800 }, es: { mat: 8.50 }, us: { mat: 13.50 } } },
+          { id: 'par_placa_rh', name: 'Placa de yeso resistente a humedad (RH) (u)', name_en: 'Moisture resistant gypsum board (Greenboard)', unit: 'u', prices: { ar: { mat: 8900 }, es: { mat: 11.50 }, us: { mat: 17.50 } } },
+          { id: 'par_montante_70', name: 'Perfil Montante 70mm (u)', name_en: 'Steel stud 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1850 }, es: { mat: 4.50 }, us: { mat: 6.80 } } },
+          { id: 'par_solera_70', name: 'Perfil Solera 70mm (u)', name_en: 'Steel track 70mm (3-5/8")', unit: 'u', prices: { ar: { mat: 1650 }, es: { mat: 4.10 }, us: { mat: 6.20 } } },
+          { id: 'par_perfil_omega', name: 'Perfil Omega (u)', name_en: 'Omega furring channel', unit: 'u', prices: { ar: { mat: 1450 }, es: { mat: 3.80 }, us: { mat: 5.50 } } }
         ]
       },
       {
@@ -1056,11 +1045,11 @@ const CATEGORIES_CATALOG = {
         name: 'Fijación y Acabado',
         name_en: 'Fasteners & Finishing',
         items: [
-          { id: 'par_tornillos_t1', name: 'Bolsa de tornillos T1 mecha (100u)', name_en: 'Self-drilling metal framing screws T1 (100-pack)', unit: 'u', prices: { ar: { mat: 1900, mo: 800 }, es: { mat: 3.50, mo: 4.00 }, us: { mat: 4.80, mo: 6.00 } } },
-          { id: 'par_tornillos_t2', name: 'Bolsa de tornillos T2 para placa (100u)', name_en: 'Drywall-to-stud fine screws T2 (100-pack)', unit: 'u', prices: { ar: { mat: 2200, mo: 900 }, es: { mat: 3.90, mo: 4.50 }, us: { mat: 5.20, mo: 6.50 } } },
-          { id: 'par_cinta_papel', name: 'Cinta de papel para juntas (m)', name_en: 'Joint paper tape (m)', unit: 'm', prices: { ar: { mat: 140, mo: 350 }, es: { mat: 0.35, mo: 1.50 }, us: { mat: 0.45, mo: 2.00 } } },
-          { id: 'par_masilla_kg', name: 'Masilla para drywall (kg)', name_en: 'Drywall joint compound / ready mix (kg)', unit: 'kg', prices: { ar: { mat: 950, mo: 1100 }, es: { mat: 2.10, mo: 4.50 }, us: { mat: 2.80, mo: 6.00 } } },
-          { id: 'par_lana_vidrio', name: 'Lana de vidrio aislante (m²)', name_en: 'Fiberglass acoustic & thermal insulation (m²)', unit: 'm²', prices: { ar: { mat: 2400, mo: 1500 }, es: { mat: 4.80, mo: 6.00 }, us: { mat: 6.50, mo: 8.50 } } }
+          { id: 'par_tornillos_t1', name: 'Bolsa de tornillos T1 mecha (100u)', name_en: 'Self-drilling metal framing screws T1 (100-pack)', unit: 'u', prices: { ar: { mat: 1900 }, es: { mat: 3.50 }, us: { mat: 4.80 } } },
+          { id: 'par_tornillos_t2', name: 'Bolsa de tornillos T2 para placa (100u)', name_en: 'Drywall-to-stud fine screws T2 (100-pack)', unit: 'u', prices: { ar: { mat: 2200 }, es: { mat: 3.90 }, us: { mat: 5.20 } } },
+          { id: 'par_cinta_papel', name: 'Cinta de papel para juntas (m)', name_en: 'Joint paper tape (m)', unit: 'm', prices: { ar: { mat: 140 }, es: { mat: 0.35 }, us: { mat: 0.45 } } },
+          { id: 'par_masilla_kg', name: 'Masilla para drywall (kg)', name_en: 'Drywall joint compound / ready mix (kg)', unit: 'kg', prices: { ar: { mat: 950 }, es: { mat: 2.10 }, us: { mat: 2.80 } } },
+          { id: 'par_lana_vidrio', name: 'Lana de vidrio aislante (m²)', name_en: 'Fiberglass acoustic & thermal insulation (m²)', unit: 'm²', prices: { ar: { mat: 2400 }, es: { mat: 4.80 }, us: { mat: 6.50 } } }
         ]
       },
       {
@@ -1068,12 +1057,12 @@ const CATEGORIES_CATALOG = {
         name: 'Mampostería Tradicional',
         name_en: 'Traditional Masonry',
         items: [
-          { id: 'par_ladrillo_hueco', name: 'Ladrillo hueco 12x18x33 (u)', name_en: 'Hollow clay masonry block 12x18x33 (u)', unit: 'u', prices: { ar: { mat: 480, mo: 650 }, es: { mat: 0.95, mo: 2.10 }, us: { mat: 1.35, mo: 2.80 } } },
-          { id: 'par_ladrillo_comun', name: 'Ladrillo común (u)', name_en: 'Red solid clay brick (u)', unit: 'u', prices: { ar: { mat: 290, mo: 420 }, es: { mat: 0.65, mo: 1.60 }, us: { mat: 0.90, mo: 2.20 } } },
-          { id: 'par_cemento_50kg', name: 'Cemento bolsa 50kg', name_en: 'Portland cement bag 50kg (94 lb)', unit: 'u', prices: { ar: { mat: 8200, mo: 4500 }, es: { mat: 7.80, mo: 14.00 }, us: { mat: 12.00, mo: 18.00 } } },
-          { id: 'par_cal_bolsa', name: 'Cal bolsa', name_en: 'Hydrated builders lime bag', unit: 'u', prices: { ar: { mat: 4200, mo: 2500 }, es: { mat: 4.50, mo: 8.00 }, us: { mat: 6.50, mo: 11.00 } } },
-          { id: 'par_arena_m3', name: 'Arena gruesa (m³)', name_en: 'Coarse masonry sand (m³)', unit: 'm³', prices: { ar: { mat: 14500, mo: 9000 }, es: { mat: 28.00, mo: 35.00 }, us: { mat: 38.00, mo: 48.00 } } },
-          { id: 'par_hierro_6_8', name: 'Hierro del 6 / del 8 (barra 12m)', name_en: 'Deformed rebar bar 6mm / 8mm (12m)', unit: 'u', prices: { ar: { mat: 6200, mo: 3800 }, es: { mat: 8.20, mo: 12.00 }, us: { mat: 11.50, mo: 16.00 } } }
+          { id: 'par_ladrillo_hueco', name: 'Ladrillo hueco 12x18x33 (u)', name_en: 'Hollow clay masonry block 12x18x33 (u)', unit: 'u', prices: { ar: { mat: 480 }, es: { mat: 0.95 }, us: { mat: 1.35 } } },
+          { id: 'par_ladrillo_comun', name: 'Ladrillo común (u)', name_en: 'Red solid clay brick (u)', unit: 'u', prices: { ar: { mat: 290 }, es: { mat: 0.65 }, us: { mat: 0.90 } } },
+          { id: 'par_cemento_50kg', name: 'Cemento bolsa 50kg', name_en: 'Portland cement bag 50kg (94 lb)', unit: 'u', prices: { ar: { mat: 8200 }, es: { mat: 7.80 }, us: { mat: 12.00 } } },
+          { id: 'par_cal_bolsa', name: 'Cal bolsa', name_en: 'Hydrated builders lime bag', unit: 'u', prices: { ar: { mat: 4200 }, es: { mat: 4.50 }, us: { mat: 6.50 } } },
+          { id: 'par_arena_m3', name: 'Arena gruesa (m³)', name_en: 'Coarse masonry sand (m³)', unit: 'm³', prices: { ar: { mat: 14500 }, es: { mat: 28.00 }, us: { mat: 38.00 } } },
+          { id: 'par_hierro_6_8', name: 'Hierro del 6 / del 8 (barra 12m)', name_en: 'Deformed rebar bar 6mm / 8mm (12m)', unit: 'u', prices: { ar: { mat: 6200 }, es: { mat: 8.20 }, us: { mat: 11.50 } } }
         ]
       }
     ]
@@ -1088,11 +1077,11 @@ const CATEGORIES_CATALOG = {
         name: 'Cañerías y Conexiones',
         name_en: 'Pipes & Thermal Fusion Fittings',
         items: [
-          { id: 'plo_termo_20', name: 'Caño termofusión agua fría/caliente 20mm (m)', name_en: 'PPR thermal fusion hot/cold pipe 20mm (m)', unit: 'm', prices: { ar: { mat: 2600, mo: 2800 }, es: { mat: 4.80, mo: 12.00 }, us: { mat: 6.50, mo: 16.00 } } },
-          { id: 'plo_termo_25', name: 'Caño termofusión 25mm (m)', name_en: 'PPR thermal fusion hot/cold pipe 25mm (m)', unit: 'm', prices: { ar: { mat: 3600, mo: 3400 }, es: { mat: 6.50, mo: 14.00 }, us: { mat: 8.50, mo: 18.00 } } },
-          { id: 'plo_codo_90', name: 'Codos 90° termofusión (u)', name_en: '90-degree fusion elbow fitting (u)', unit: 'u', prices: { ar: { mat: 650, mo: 1100 }, es: { mat: 1.40, mo: 5.00 }, us: { mat: 1.90, mo: 7.00 } } },
-          { id: 'plo_cupla_te', name: 'Cuplas / Te termofusión (u)', name_en: 'PPR fusion coupling / Tee fitting (u)', unit: 'u', prices: { ar: { mat: 850, mo: 1300 }, es: { mat: 1.80, mo: 5.50 }, us: { mat: 2.40, mo: 7.50 } } },
-          { id: 'plo_llave_paso', name: 'Llave de paso esférica', name_en: 'Quarter-turn brass/PPR ball shutoff valve', unit: 'u', prices: { ar: { mat: 7500, mo: 5500 }, es: { mat: 14.00, mo: 22.00 }, us: { mat: 18.00, mo: 28.00 } } }
+          { id: 'plo_termo_20', name: 'Caño termofusión agua fría/caliente 20mm (m)', name_en: 'PPR thermal fusion hot/cold pipe 20mm (m)', unit: 'm', prices: { ar: { mat: 2600 }, es: { mat: 4.80 }, us: { mat: 6.50 } } },
+          { id: 'plo_termo_25', name: 'Caño termofusión 25mm (m)', name_en: 'PPR thermal fusion hot/cold pipe 25mm (m)', unit: 'm', prices: { ar: { mat: 3600 }, es: { mat: 6.50 }, us: { mat: 8.50 } } },
+          { id: 'plo_codo_90', name: 'Codos 90° termofusión (u)', name_en: '90-degree fusion elbow fitting (u)', unit: 'u', prices: { ar: { mat: 650 }, es: { mat: 1.40 }, us: { mat: 1.90 } } },
+          { id: 'plo_cupla_te', name: 'Cuplas / Te termofusión (u)', name_en: 'PPR fusion coupling / Tee fitting (u)', unit: 'u', prices: { ar: { mat: 850 }, es: { mat: 1.80 }, us: { mat: 2.40 } } },
+          { id: 'plo_llave_paso', name: 'Llave de paso esférica', name_en: 'Quarter-turn brass/PPR ball shutoff valve', unit: 'u', prices: { ar: { mat: 7500 }, es: { mat: 14.00 }, us: { mat: 18.00 } } }
         ]
       },
       {
@@ -1100,9 +1089,9 @@ const CATEGORIES_CATALOG = {
         name: 'Desagües y Cloaca',
         name_en: 'Drainage & Sewer Lines',
         items: [
-          { id: 'plo_desague_40', name: 'Caño PVC/Polipropileno desagüe 40mm (m)', name_en: 'PVC drain waste pipe 40mm (1-1/2") (m)', unit: 'm', prices: { ar: { mat: 2400, mo: 2500 }, es: { mat: 4.50, mo: 10.00 }, us: { mat: 5.80, mo: 14.00 } } },
-          { id: 'plo_desague_110', name: 'Caño desagüe 110mm (m)', name_en: 'PVC main sewer pipe 110mm (4") (m)', unit: 'm', prices: { ar: { mat: 5800, mo: 4500 }, es: { mat: 9.50, mo: 16.00 }, us: { mat: 12.50, mo: 22.00 } } },
-          { id: 'plo_pileta_patio', name: 'Pileta de patio / Rejilla sifonada', name_en: 'Floor drain trap & grated drainage box', unit: 'u', prices: { ar: { mat: 6200, mo: 7500 }, es: { mat: 12.00, mo: 25.00 }, us: { mat: 16.00, mo: 35.00 } } }
+          { id: 'plo_desague_40', name: 'Caño PVC/Polipropileno desagüe 40mm (m)', name_en: 'PVC drain waste pipe 40mm (1-1/2") (m)', unit: 'm', prices: { ar: { mat: 2400 }, es: { mat: 4.50 }, us: { mat: 5.80 } } },
+          { id: 'plo_desague_110', name: 'Caño desagüe 110mm (m)', name_en: 'PVC main sewer pipe 110mm (4") (m)', unit: 'm', prices: { ar: { mat: 5800 }, es: { mat: 9.50 }, us: { mat: 12.50 } } },
+          { id: 'plo_pileta_patio', name: 'Pileta de patio / Rejilla sifonada', name_en: 'Floor drain trap & grated drainage box', unit: 'u', prices: { ar: { mat: 6200 }, es: { mat: 12.00 }, us: { mat: 16.00 } } }
         ]
       },
       {
@@ -1110,10 +1099,10 @@ const CATEGORIES_CATALOG = {
         name: 'Artefactos y Grifería',
         name_en: 'Fixtures & Faucets',
         items: [
-          { id: 'plo_kit_inodoro_bidet', name: 'Kit instalación de inodoro y bidet', name_en: 'Toilet & bidet installation rough-in kit', unit: 'u', prices: { ar: { mat: 14500, mo: 18000 }, es: { mat: 28.00, mo: 65.00 }, us: { mat: 38.00, mo: 85.00 } } },
-          { id: 'plo_kit_vanitory', name: 'Kit instalación vanitory/lavatorio', name_en: 'Bathroom vanity & sink installation kit', unit: 'u', prices: { ar: { mat: 9800, mo: 14000 }, es: { mat: 22.00, mo: 50.00 }, us: { mat: 29.00, mo: 65.00 } } },
-          { id: 'plo_griferia_mono', name: 'Grifería monocomando cocina/baño (u)', name_en: 'Single-handle mixer faucet kitchen/bath', unit: 'u', prices: { ar: { mat: 18500, mo: 11000 }, es: { mat: 35.00, mo: 38.00 }, us: { mat: 48.00, mo: 50.00 } } },
-          { id: 'plo_flexible_metal', name: 'Flexible metálico', name_en: 'Braided stainless steel flexible connector', unit: 'u', prices: { ar: { mat: 2800, mo: 1800 }, es: { mat: 4.50, mo: 8.00 }, us: { mat: 6.20, mo: 11.00 } } }
+          { id: 'plo_kit_inodoro_bidet', name: 'Kit instalación de inodoro y bidet', name_en: 'Toilet & bidet installation rough-in kit', unit: 'u', prices: { ar: { mat: 14500 }, es: { mat: 28.00 }, us: { mat: 38.00 } } },
+          { id: 'plo_kit_vanitory', name: 'Kit instalación vanitory/lavatorio', name_en: 'Bathroom vanity & sink installation kit', unit: 'u', prices: { ar: { mat: 9800 }, es: { mat: 22.00 }, us: { mat: 29.00 } } },
+          { id: 'plo_griferia_mono', name: 'Grifería monocomando cocina/baño (u)', name_en: 'Single-handle mixer faucet kitchen/bath', unit: 'u', prices: { ar: { mat: 18500 }, es: { mat: 35.00 }, us: { mat: 48.00 } } },
+          { id: 'plo_flexible_metal', name: 'Flexible metálico', name_en: 'Braided stainless steel flexible connector', unit: 'u', prices: { ar: { mat: 2800 }, es: { mat: 4.50 }, us: { mat: 6.20 } } }
         ]
       }
     ]
@@ -1128,12 +1117,12 @@ const CATEGORIES_CATALOG = {
         name: 'Materiales de Aplicación',
         name_en: 'Paints & Primers',
         items: [
-          { id: 'pin_latex_int_4l', name: 'Pintura Látex Interior 4L', name_en: 'Interior acrylic latex paint 4L (1 gal)', unit: 'u', prices: { ar: { mat: 9500, mo: 8500 }, es: { mat: 18.00, mo: 28.00 }, us: { mat: 24.00, mo: 35.00 } } },
-          { id: 'pin_latex_int_10l', name: 'Pintura Látex Interior 10L', name_en: 'Interior acrylic latex paint 10L (2.5 gal)', unit: 'u', prices: { ar: { mat: 21000, mo: 18000 }, es: { mat: 38.00, mo: 55.00 }, us: { mat: 49.00, mo: 70.00 } } },
-          { id: 'pin_latex_int_20l', name: 'Pintura Látex Interior 20L', name_en: 'Interior acrylic latex paint 20L (5 gal)', unit: 'u', prices: { ar: { mat: 36000, mo: 32000 }, es: { mat: 65.00, mo: 95.00 }, us: { mat: 85.00, mo: 120.00 } } },
-          { id: 'pin_latex_ext_20l', name: 'Pintura Látex Exterior / Frente', name_en: 'Exterior elastomeric facade paint (20L)', unit: 'u', prices: { ar: { mat: 44000, mo: 38000 }, es: { mat: 78.00, mo: 110.00 }, us: { mat: 98.00, mo: 140.00 } } },
-          { id: 'pin_sellador_1l', name: 'Sellador Fijador concentrado 1L', name_en: 'Concentrated acrylic wall sealer/primer 1L', unit: 'u', prices: { ar: { mat: 4200, mo: 3500 }, es: { mat: 7.50, mo: 12.00 }, us: { mat: 9.80, mo: 16.00 } } },
-          { id: 'pin_enduido_kg', name: 'Enduido plástico interior (kg)', name_en: 'Interior wall patching compound / spackle (kg)', unit: 'kg', prices: { ar: { mat: 1100, mo: 1400 }, es: { mat: 2.20, mo: 5.00 }, us: { mat: 2.90, mo: 6.50 } } }
+          { id: 'pin_latex_int_4l', name: 'Pintura Látex Interior 4L', name_en: 'Interior acrylic latex paint 4L (1 gal)', unit: 'u', prices: { ar: { mat: 9500 }, es: { mat: 18.00 }, us: { mat: 24.00 } } },
+          { id: 'pin_latex_int_10l', name: 'Pintura Látex Interior 10L', name_en: 'Interior acrylic latex paint 10L (2.5 gal)', unit: 'u', prices: { ar: { mat: 21000 }, es: { mat: 38.00 }, us: { mat: 49.00 } } },
+          { id: 'pin_latex_int_20l', name: 'Pintura Látex Interior 20L', name_en: 'Interior acrylic latex paint 20L (5 gal)', unit: 'u', prices: { ar: { mat: 36000 }, es: { mat: 65.00 }, us: { mat: 85.00 } } },
+          { id: 'pin_latex_ext_20l', name: 'Pintura Látex Exterior / Frente', name_en: 'Exterior elastomeric facade paint (20L)', unit: 'u', prices: { ar: { mat: 44000 }, es: { mat: 78.00 }, us: { mat: 98.00 } } },
+          { id: 'pin_sellador_1l', name: 'Sellador Fijador concentrado 1L', name_en: 'Concentrated acrylic wall sealer/primer 1L', unit: 'u', prices: { ar: { mat: 4200 }, es: { mat: 7.50 }, us: { mat: 9.80 } } },
+          { id: 'pin_enduido_kg', name: 'Enduido plástico interior (kg)', name_en: 'Interior wall patching compound / spackle (kg)', unit: 'kg', prices: { ar: { mat: 1100 }, es: { mat: 2.20 }, us: { mat: 2.90 } } }
         ]
       },
       {
@@ -1141,11 +1130,11 @@ const CATEGORIES_CATALOG = {
         name: 'Herramientas e Insumos',
         name_en: 'Tools & Supplies',
         items: [
-          { id: 'pin_rodillo_22', name: 'Rodillo antigota 22cm', name_en: 'Anti-drip professional paint roller 22cm (9")', unit: 'u', prices: { ar: { mat: 3800, mo: 0 }, es: { mat: 6.80, mo: 0 }, us: { mat: 8.90, mo: 0 } } },
-          { id: 'pin_pincel_2', name: 'Pincel / Brocha 2"', name_en: 'Sash trim paint brush 2"', unit: 'u', prices: { ar: { mat: 2200, mo: 0 }, es: { mat: 4.20, mo: 0 }, us: { mat: 5.50, mo: 0 } } },
-          { id: 'pin_cinta_enmascarar', name: 'Cinta de enmascarar (m)', name_en: 'Blue painter masking tape (m)', unit: 'm', prices: { ar: { mat: 120, mo: 150 }, es: { mat: 0.25, mo: 0.60 }, us: { mat: 0.35, mo: 0.80 } } },
-          { id: 'pin_lija_pliegos', name: 'Lija para pared (pliegos)', name_en: 'Fine-grit wall sanding sheets', unit: 'u', prices: { ar: { mat: 350, mo: 500 }, es: { mat: 0.75, mo: 1.50 }, us: { mat: 0.95, mo: 2.00 } } },
-          { id: 'pin_aguaras', name: 'Aguarás / Diluyente', name_en: 'Mineral spirits / paint thinner (1L)', unit: 'u', prices: { ar: { mat: 2900, mo: 0 }, es: { mat: 5.20, mo: 0 }, us: { mat: 6.80, mo: 0 } } }
+          { id: 'pin_rodillo_22', name: 'Rodillo antigota 22cm', name_en: 'Anti-drip professional paint roller 22cm (9")', unit: 'u', prices: { ar: { mat: 3800 }, es: { mat: 6.80 }, us: { mat: 8.90 } } },
+          { id: 'pin_pincel_2', name: 'Pincel / Brocha 2"', name_en: 'Sash trim paint brush 2"', unit: 'u', prices: { ar: { mat: 2200 }, es: { mat: 4.20 }, us: { mat: 5.50 } } },
+          { id: 'pin_cinta_enmascarar', name: 'Cinta de enmascarar (m)', name_en: 'Blue painter masking tape (m)', unit: 'm', prices: { ar: { mat: 120 }, es: { mat: 0.25 }, us: { mat: 0.35 } } },
+          { id: 'pin_lija_pliegos', name: 'Lija para pared (pliegos)', name_en: 'Fine-grit wall sanding sheets', unit: 'u', prices: { ar: { mat: 350 }, es: { mat: 0.75 }, us: { mat: 0.95 } } },
+          { id: 'pin_aguaras', name: 'Aguarás / Diluyente', name_en: 'Mineral spirits / paint thinner (1L)', unit: 'u', prices: { ar: { mat: 2900 }, es: { mat: 5.20 }, us: { mat: 6.80 } } }
         ]
       }
     ]
@@ -1156,34 +1145,15 @@ const CATEGORIES_CATALOG = {
    INTERNATIONALIZATION (ES / EN)
 ═══════════════════════════════════════════════════════════ */
 
-// Sincronizar dinámicamente con precios-referencia.js si está presente
-if (typeof window !== 'undefined' && window.PRECIOS_REFERENCIA_ARS) {
-  const ref = window.PRECIOS_REFERENCIA_ARS;
-  ['electricidad', 'paredes', 'plomeria', 'pintura'].forEach(catKey => {
-    if (CATEGORIES_CATALOG[catKey] && ref[catKey] && ref[catKey].items) {
-      CATEGORIES_CATALOG[catKey].groups.forEach(grp => {
-        grp.items.forEach(it => {
-          const pRef = ref[catKey].items[it.id];
-          if (pRef) {
-            it.prices.ar.mat = pRef.precio_material;
-            it.prices.ar.mo = pRef.precio_mano_obra;
-            if (pRef.unidad) it.unit = pRef.unidad;
-          }
-        });
-      });
-    }
-  });
-}
-
 const I18N = {
   es: {
-    app_subtitle: 'Software Técnico de Obras & Reformas',
+    app_subtitle: 'Presupuestos de Materiales & Merma',
     step1_title: 'Datos del Cliente y Obra',
-    step1_sub: 'Ubicación y desperdicio',
-    step2_title: 'Cómputo Técnico de Materiales',
-    step2_sub: 'Insumos y mano de obra',
-    step3_title: 'Presupuesto Final Profesional',
-    step3_sub: 'Propuesta lista para enviar',
+    step1_sub: 'Ubicación y merma',
+    step2_title: 'Cómputo de Materiales',
+    step2_sub: 'Selección de insumos',
+    step3_title: 'Presupuesto de Materiales',
+    step3_sub: 'Detalle listo para enviar',
     step: 'Paso',
     flow: 'Flujo de trabajo',
     view_desktop: '💻 Ver en Escritorio',
@@ -1196,64 +1166,55 @@ const I18N = {
     client_name_ph: 'Ej: Juan Pérez / Estudio Arquitectura',
     job_loc_label: 'Ubicación o Dirección de la Obra',
     job_loc_ph: 'Ej: Av. Libertador 2450, Piso 4',
-    waste_label: 'Margen de Desperdicio en Materiales (Merma)',
-    waste_desc: 'Recargo técnico por cortes, roturas y adaptaciones en obra.',
+    waste_label: 'Porcentaje de Merma Técnica en Materiales',
+    waste_desc: 'Porcentaje adicional por cortes, desperdicios y reposición de insumos.',
     btn_continue_to_2: 'Continuar a Cómputo de Materiales →',
-    dual_switch_title: 'Módulo Multiopción (Estándar / Económica / Premium)',
-    dual_switch_desc: 'Calcula las diferentes propuestas en simultáneo para elegir la final en el paso 3.',
-    dual_active: 'ACTIVADO ✓',
-    dual_inactive: 'DESACTIVADO',
-    computed_items: 'Partidas y Materiales Computados',
+    computed_items: 'Materiales Computados',
     no_items_title: 'Sin materiales agregados aún',
-    no_items_desc: 'Haz clic en una de las categorías arriba para abrir el catálogo técnico de insumos.',
-    partial_summary: 'Resumen Parcial de Alternativas',
-    step2_hint: '💡 En el Paso 3 podrás elegir cuál de estas propuestas presentar al cliente para que tu PDF se genere con una sola opción formal.',
-    btn_go_step3: 'Elegir Propuesta y Generar Presupuesto Final →',
+    no_items_desc: 'Haz clic en un rubro arriba para abrir el catálogo técnico de insumos.',
+    partial_summary: 'Resumen de Materiales y Merma',
+    step2_hint: '💡 Cálculo exacto: Subtotal Materiales + Merma técnica seleccionada (sin mano de obra ni otros recargos).',
+    btn_go_step3: 'Generar Presupuesto Final →',
     edit: 'Editar',
     remove: 'Quitar',
     client_quote_label: 'Cliente / Contratante',
     client_particular: 'Cliente Particular',
     issue_date: 'Fecha de Emisión',
     validity_label: 'Validez: 72 horas',
-    select_proposal_title: 'Elige la propuesta a presupuestar en el PDF final:',
-    select_proposal_desc: 'Selecciona una opción para que el PDF se genere 100% formal con una sola propuesta (sin duplicar opciones):',
-    active_in_pdf: '✓ Activa en PDF',
-    table_title: 'Cómputo Métrico y Detalle de Insumos',
-    col_task: 'Insumo / Rubro Técnico',
+    table_title: 'Detalle de Materiales Computados',
+    col_task: 'Material / Insumo',
     col_qty: 'Cantidad',
-    col_subtotal: 'Subtotal Estimado',
-    mat_insumos: 'Materiales e Insumos:',
-    mo_especializada: 'Mano de obra recomendada:',
-    garantia_formal: 'Garantía Formal:',
+    col_subtotal: 'Subtotal Materiales',
+    mat_insumos: 'Subtotal Materiales:',
     total_presupuesto: 'TOTAL DEL PRESUPUESTO:',
-    total_subtext: 'Precio final estimado con insumos y mano de obra incluidos',
-    terms_title: 'Términos y Condiciones Comerciales:',
-    term_val: '• Validez formal de la cotización: <strong>72 horas</strong> a partir de su emisión por variaciones de mercado.',
-    term_pay: '• Forma de pago acordada: 50% de anticipo al inicio y acopio de materiales, saldo 50% contra conformidad de finalización.',
-    sign_contractor: 'Firma del Instalador / Responsable',
-    sign_client: 'Conformidad y Aprobación del Cliente',
-    inflation_title: 'Ajuste rápido por inflación / demora',
+    total_subtext: 'Suma exacta: Subtotal Materiales + Merma técnica',
+    terms_title: 'Alcance y Condiciones:',
+    term_val: '• Validez de los precios: <strong>72 horas</strong> a partir de su emisión por variaciones de mercado.',
+    term_scope: '• <strong>Alcance exclusivo:</strong> Este presupuesto corresponde exclusivamente a la provisión de materiales y merma técnica indicada, sin incluir mano de obra ni otros presupuestos o recargos adicionales.',
+    sign_contractor: 'Emisor / Proveedor',
+    sign_client: 'Conformidad del Cliente',
+    inflation_title: 'Ajuste rápido por variación de precios',
     btn_send_wa: 'Enviar Presupuesto por WhatsApp',
-    btn_print_pdf: 'Imprimir / Guardar PDF (Solo Propuesta Elegida)',
+    btn_print_pdf: 'Imprimir / Guardar PDF',
     btn_new_budget: 'Iniciar Nuevo Presupuesto',
     wa_preview_title: 'Mensaje para WhatsApp',
     cancel: 'Cancelar',
-    add_item: 'Agregar partida',
+    add_item: 'Agregar material',
     update_item: 'Actualizar',
     all_groups: 'Todos los Insumos',
     search_ph: 'Buscar material en catálogo...',
     add_catalog_items: 'Agregar al presupuesto',
     no_catalog_matches: 'No se encontraron insumos con ese nombre',
-    unit_cost_label: 'mat c/u'
+    unit_cost_label: 'c/u'
   },
   en: {
-    app_subtitle: 'Contractor Takeoff & Estimating SaaS',
+    app_subtitle: 'Materials & Waste Estimator',
     step1_title: 'Client & Job Details',
-    step1_sub: 'Location and waste margin',
-    step2_title: 'Technical Materials Takeoff',
-    step2_sub: 'Supplies & labor estimation',
-    step3_title: 'Final Executive Estimate',
-    step3_sub: 'Ready to send proposal',
+    step1_sub: 'Location and waste %',
+    step2_title: 'Materials Takeoff',
+    step2_sub: 'Supplies selection',
+    step3_title: 'Materials Estimate',
+    step3_sub: 'Ready to export PDF',
     step: 'Step',
     flow: 'Workflow',
     view_desktop: '💻 Desktop View',
@@ -1266,55 +1227,46 @@ const I18N = {
     client_name_ph: 'E.g., John Doe / ACME Builders',
     job_loc_label: 'Job Location / Address',
     job_loc_ph: 'E.g., 742 Evergreen Terrace, Suite 4',
-    waste_label: 'Material Waste Margin',
-    waste_desc: 'Technical buffer for cuts, breakage and on-site adjustments.',
+    waste_label: 'Material Waste Percentage (Merma)',
+    waste_desc: 'Allowance for cuts, breakage and material waste.',
     btn_continue_to_2: 'Continue to Materials Takeoff →',
-    dual_switch_title: 'Multi-Proposal Module (Standard / Budget / Premium)',
-    dual_switch_desc: 'Calculate standard, budget and premium proposals simultaneously to select the final one in Step 3.',
-    dual_active: 'ENABLED ✓',
-    dual_inactive: 'DISABLED',
-    computed_items: 'Computed Materials & Scope Items',
+    computed_items: 'Computed Materials',
     no_items_title: 'No materials added yet',
-    no_items_desc: 'Click on a trade category above to open the itemized technical catalog.',
-    partial_summary: 'Proposals Partial Summary',
-    step2_hint: '💡 In Step 3 you can select which proposal to present so your final PDF generates 100% clean with a single formal proposal.',
-    btn_go_step3: 'Select Proposal & Generate Final Quote →',
+    no_items_desc: 'Click on a trade category above to open the materials catalog.',
+    partial_summary: 'Materials & Waste Summary',
+    step2_hint: '💡 Exact formula: Materials Subtotal + selected waste percentage (no labor or additional surcharges).',
+    btn_go_step3: 'Generate Final Estimate →',
     edit: 'Edit',
     remove: 'Delete',
     client_quote_label: 'Client / Contractee',
     client_particular: 'Private Client',
     issue_date: 'Date of Issue',
     validity_label: 'Validity: 72 hours',
-    select_proposal_title: 'Select proposal to present in the final PDF:',
-    select_proposal_desc: 'Choose one option so the PDF is generated 100% formal with a single clean proposal (no duplicated choices):',
-    active_in_pdf: '✓ Active in PDF',
-    table_title: 'Metric Takeoff & Itemized Scope of Work',
-    col_task: 'Technical Material / Scope Item',
+    table_title: 'Itemized Materials Takeoff',
+    col_task: 'Material / Supply',
     col_qty: 'Quantity',
-    col_subtotal: 'Estimated Subtotal',
-    mat_insumos: 'Materials & Supplies:',
-    mo_especializada: 'Recommended Labor:',
-    garantia_formal: 'Formal Warranty:',
-    total_presupuesto: 'TOTAL ESTIMATED AMOUNT:',
-    total_subtext: 'Final estimated price including materials and skilled labor',
-    terms_title: 'Terms & Commercial Conditions:',
-    term_val: '• Estimate validity: <strong>72 hours</strong> from date of issue due to material market fluctuations.',
-    term_pay: '• Agreed payment schedule: 50% deposit upon start & procurement, 50% balance upon completed walk-through.',
-    sign_contractor: 'Contractor Signature / License',
-    sign_client: 'Client Acceptance & Signature',
-    inflation_title: 'Quick inflation / delay adjustment',
+    col_subtotal: 'Materials Subtotal',
+    mat_insumos: 'Materials Subtotal:',
+    total_presupuesto: 'TOTAL ESTIMATE:',
+    total_subtext: 'Exact sum: Materials Subtotal + Technical waste',
+    terms_title: 'Scope & Conditions:',
+    term_val: '• Price validity: <strong>72 hours</strong> from date of issue due to market fluctuations.',
+    term_scope: '• <strong>Exclusive scope:</strong> This quote covers exclusively materials and the indicated waste allowance, without labor or any other additional budgets or surcharges.',
+    sign_contractor: 'Supplier / Issuer',
+    sign_client: 'Client Acceptance',
+    inflation_title: 'Quick price update adjustment',
     btn_send_wa: 'Send Estimate via WhatsApp',
-    btn_print_pdf: 'Print / Save PDF (Selected Proposal Only)',
+    btn_print_pdf: 'Print / Save PDF',
     btn_new_budget: 'Start New Estimate',
     wa_preview_title: 'WhatsApp Message Preview',
     cancel: 'Cancel',
     add_item: 'Add item',
     update_item: 'Update item',
-    all_groups: 'All Materials',
-    search_ph: 'Search catalog supplies...',
-    add_catalog_items: 'Add to budget',
-    no_catalog_matches: 'No items match your search',
-    unit_cost_label: 'mat ea'
+    all_groups: 'All Supplies',
+    search_ph: 'Search materials in catalog...',
+    add_catalog_items: 'Add to estimate',
+    no_catalog_matches: 'No materials matched your search',
+    unit_cost_label: 'ea'
   }
 };
 
@@ -1329,21 +1281,6 @@ const storedDraft = getStoredDraft();
 const cleanClientText = v => !v ? '' : String(v).replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
 
 const S = {
-  incluirMO: storedDraft && storedDraft.incluirMO !== undefined ? Boolean(storedDraft.incluirMO) : true, // Interruptor global: true = incluye mano de obra, false = solo materiales
-  montoMOGlobal: storedDraft ? (parseFloat(storedDraft.montoMOGlobal) || 0) : 0, // Monto global de mano de obra
-  moModo: storedDraft && storedDraft.moModo ? storedDraft.moModo : 'global', // 'global' | 'rubros'
-  moRubros: storedDraft && storedDraft.moRubros ? {
-    electricidad: parseFloat(storedDraft.moRubros.electricidad) || 0,
-    paredes: parseFloat(storedDraft.moRubros.paredes) || 0,
-    plomeria: parseFloat(storedDraft.moRubros.plomeria) || 0,
-    pintura: parseFloat(storedDraft.moRubros.pintura) || 0
-  } : {
-    electricidad: 0,
-    paredes: 0,
-    plomeria: 0,
-    pintura: 0
-  },
-  moConcepto: storedDraft && storedDraft.moConcepto ? cleanClientText(storedDraft.moConcepto) : 'Mano de obra integral de obra e instalaciones',
   preciosRefFecha: '2026-11-27',
   preciosMoneda: 'ARS',
   preciosLoading: false,
@@ -1365,14 +1302,11 @@ const S = {
   aiMessages: [
     {
       role: 'assistant',
-      text: '¡Hola! Soy tu **Asistente Técnico de Obras**. 🏗️✨\n\nPuedes escribirme o presionar el **micrófono 🎤** para dictar lo que necesitas hacer (ej: *"Instalar 8 bocas de luz con tablero y térmicas"*, *"Tabique de drywall de 15m² con aislación"*, *"Pintar 50m² con látex lavable"* o *"Instalar baño completo con termofusión"*).\n\nAnalizaré las cantidades, mermas de materiales y mano de obra para armar tus partidas y agregarlas con 1 solo clic a tu presupuesto.',
+      text: '¡Hola! Soy tu **Asistente Técnico de Cómputo de Materiales**. 🏗️✨\n\nPuedes escribirme o presionar el **micrófono 🎤** para dictar lo que necesitas cotizar (ej: *"8 bocas de luz con cañería y tablero"*, *"Tabique de drywall de 15m² con aislación"*, *"Pintar 50m² con látex interior"* o *"Materiales para baño completo con termofusión"*).\n\nCalcularé las cantidades netas de materiales e insumos con precios actualizados para agregarlas con 1 clic a tu presupuesto.',
       items: null
     }
   ],
   currentProjectId: storedDraft ? (storedDraft.currentProjectId || null) : null,
-  dualMode: storedDraft ? (storedDraft.dualMode !== undefined ? storedDraft.dualMode : true) : true,
-  finalOption: storedDraft ? (storedDraft.finalOption || 'standard') : 'standard',
-  activeDualTab: 'standard', // For mobile tabs ('standard' | 'premium')
   cliente: storedDraft && storedDraft.cliente ? {
     nombre: cleanClientText(storedDraft.cliente.nombre || ''),
     dir: cleanClientText(storedDraft.cliente.dir || ''),
@@ -1407,162 +1341,44 @@ applyTheme();
 /* ═══════════════════════════════════════════════════════════
    CALCULATION LOGIC
 ═══════════════════════════════════════════════════════════ */
+function roundMoney(n) {
+  const val = Number(n) || 0;
+  return S.country === 'ar' ? Math.round(val) : Math.round(val * 100) / 100;
+}
+
 function calcItem(catId, qty, opts = {}) {
   const desp = S.cliente.desp || 0.10;
   if (catId === 'libre') {
-    const pMat = +(opts.mat || 0), pMO = +(opts.mo || 0);
-    const subtMat = pMat * qty;
-    const subtMO = pMO * qty;
-    const gan = 0.20 * (subtMat + subtMO);
+    const pMat = +(opts.mat || 0);
+    const matBase = roundMoney(pMat * qty);
+    const merma = roundMoney(matBase * desp);
+    const subtMat = roundMoney(matBase + merma);
     return {
       id: ++S._id,
       catId: 'libre',
       catalogId: null,
-      nombre: opts.desc || (S.lang === 'en' ? 'Custom Item' : 'Partida libre'),
-      nombre_es: opts.desc || 'Partida libre',
-      nombre_en: opts.desc || 'Custom Item',
-      groupName: S.lang === 'en' ? 'Custom' : 'Personalizada',
+      nombre: opts.desc || (S.lang === 'en' ? 'Custom Material' : 'Material personalizado'),
+      nombre_es: opts.desc || 'Material personalizado',
+      nombre_en: opts.desc || 'Custom Material',
+      groupName: S.lang === 'en' ? 'Custom' : 'Personalizado',
       qty,
       unidad: opts.unit || 'u',
       unitMat: pMat,
-      unitMO: pMO,
+      matBase,
+      merma,
       subtMat,
-      subtMO,
-      gan,
-      total: subtMat + subtMO + gan,
+      total: matBase,
       opts
     };
   }
   return null;
 }
 
-
-/* ═══════════════════════════════════════════════════════════
-   MANO DE OBRA GLOBAL & POR CONJUNTO CONTROLLERS
-═══════════════════════════════════════════════════════════ */
-function toggleIncluirMO() {
-  S.incluirMO = !S.incluirMO;
-  recalc();
-  saveActiveDraft();
-  render();
-}
-
-function setMOModo(modo) {
-  S.moModo = modo;
-  recalc();
-  saveActiveDraft();
-  render();
-}
-
-function setMontoMOGlobal(val) {
-  S.montoMOGlobal = Math.max(0, parseFloat(val) || 0);
-  recalc();
-  saveActiveDraft();
-}
-
-function setMORubro(rubroKey, val) {
-  if (!S.moRubros) S.moRubros = { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0 };
-  S.moRubros[rubroKey] = Math.max(0, parseFloat(val) || 0);
-  recalc();
-  saveActiveDraft();
-}
-
-function manoDeObraCard() {
-  const cInfo = COUNTRIES[S.country] || COUNTRIES.ar;
-
-  return `
-    <div id="mo-config-card" class="card" style="padding:16px;margin-top:16px;border:1.5px solid ${S.incluirMO ? 'var(--accent)' : 'var(--border)'};transition:all var(--t) var(--spring);">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:38px;height:38px;border-radius:10px;background:${S.incluirMO ? 'var(--accent-bg)' : 'var(--surface2)'};color:${S.incluirMO ? 'var(--accent)' : 'var(--text4)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            ${ic('hard-hat', 20)}
-          </div>
-          <div>
-            <div style="font-size:14px;font-weight:900;color:var(--text);display:flex;align-items:center;gap:8px;">
-              <span>Mano de Obra</span>
-              <span class="chip ${S.incluirMO ? 'chip-pro' : ''}" style="font-size:9.5px;padding:2px 7px;">
-                ${S.incluirMO ? '✓ INCLUIDA' : '✕ NO INCLUIDA (SOLO MATERIALES)'}
-              </span>
-            </div>
-            <div style="font-size:11.5px;color:var(--text3);margin-top:2px;">
-              ${S.incluirMO ? 'Cotizada por conjunto/ambiente o monto global de obra (sin costos individuales por tornillo)' : 'El presupuesto cotiza exclusivamente insumos y materiales'}
-            </div>
-          </div>
-        </div>
-
-        <!-- Interruptor visible (Toggle switch) -->
-        <button type="button" onclick="toggleIncluirMO()" class="btn ${S.incluirMO ? 'btn-primary' : 'btn-ghost'}" style="padding:7px 16px;font-size:12px;font-weight:800;border-radius:24px;">
-          ${S.incluirMO ? ic('toggle-right', 18) + ' Mano de Obra Activa' : ic('toggle-left', 18) + ' Activar Mano de Obra'}
-        </button>
-      </div>
-
-      ${S.incluirMO ? `
-        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);" class="fade-in">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <span style="font-size:12px;font-weight:700;color:var(--text);">Modalidad de mano de obra:</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" onclick="setMOModo('global')" class="sub-option-btn ${S.moModo === 'global' ? 'active' : ''}" style="padding:5px 12px;font-size:11.5px;border-radius:8px;">
-                💼 Monto Global
-              </button>
-              <button type="button" onclick="setMOModo('rubros')" class="sub-option-btn ${S.moModo === 'rubros' ? 'active' : ''}" style="padding:5px 12px;font-size:11.5px;border-radius:8px;">
-                🏗️ Por Rubro / Conjunto
-              </button>
-            </div>
-          </div>
-
-          ${S.moModo === 'global' ? `
-            <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:10px;">
-              <div>
-                <label style="font-size:10px;font-weight:800;color:var(--text3);text-transform:uppercase;display:block;margin-bottom:4px;">
-                  Monto Total Mano de Obra (${cInfo.symbol})
-                </label>
-                <input type="number" min="0" step="500" value="${S.montoMOGlobal || 0}" oninput="setMontoMOGlobal(this.value)" placeholder="Ej: 250000" style="width:100%;padding:9px 12px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);font-size:13.5px;font-weight:800;color:var(--text);outline:none;" />
-              </div>
-              <div>
-                <label style="font-size:10px;font-weight:800;color:var(--text3);text-transform:uppercase;display:block;margin-bottom:4px;">
-                  Concepto / Alcance del trabajo
-                </label>
-                <input type="text" value="${esc(S.moConcepto || '')}" oninput="S.moConcepto=this.value;saveActiveDraft();" placeholder="Ej: Mano de obra integral baño y cocina" style="width:100%;padding:9px 12px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);font-size:12px;color:var(--text);outline:none;" />
-              </div>
-            </div>
-          ` : `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:8px;">
-              ${[
-                { id: 'electricidad', label: '⚡ Electricidad' },
-                { id: 'paredes', label: '🧱 Paredes / Albañil.' },
-                { id: 'plomeria', label: '💧 Sanitarios / Plom.' },
-                { id: 'pintura', label: '🎨 Pintura / Term.' }
-              ].map(r => `
-                <div style="padding:8px 10px;background:var(--surface2);border-radius:9px;">
-                  <div style="font-size:10.5px;font-weight:800;color:var(--text2);margin-bottom:4px;">${r.label}</div>
-                  <input type="number" min="0" step="500" value="${S.moRubros[r.id] || 0}" oninput="setMORubro('${r.id}', this.value)" placeholder="0" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:12px;font-weight:700;color:var(--text);outline:none;" />
-                </div>
-              `).join('')}
-            </div>
-          `}
-
-          <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--text3);background:var(--surface2);padding:8px 12px;border-radius:9px;">
-            <span>💡 ¿Dudas con la tarifa? Pídele al <b>Asistente IA</b> que estime la mano de obra del conjunto y aplícala con 1 clic.</span>
-            <button type="button" onclick="toggleAiChat();sendQuickAiPrompt('¿Cuánto estimas de mano de obra para los ítems cargados en el cómputo?');" class="btn-pill" style="padding:4px 10px;font-size:10.5px;background:var(--accent-bg);color:var(--accent);font-weight:800;border:none;">
-              ✨ Estimar con IA
-            </button>
-          </div>
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
-
-function roundMoney(n) {
-  const val = Number(n) || 0;
-  return S.country === 'ar' ? Math.round(val) : Math.round(val * 100) / 100;
-}
-
 function recalc() {
   const desp = S.cliente.desp || 0.10;
   let totalMatBase = 0;
 
-  // 1. Cada material suma únicamente su valor neto de insumo (sin recargo ni merma pegada al ítem)
+  // Suma exacta de materiales: cantidad × precio unitario, redondeado a entero (ARS)
   S.items.forEach(i => {
     const pMat = i.unitMat || 0;
     const q = i.qty || 0;
@@ -1570,110 +1386,21 @@ function recalc() {
     i.matBase = baseM;
     i.merma = roundMoney(baseM * desp);
     i.subtMat = roundMoney(baseM + i.merma);
-    i.unitMO = 0;
-    i.subtMO = 0; // Mano de obra individual desactivada
-    i.total = baseM; // Subtotal neto del ítem (cantidad × precio unitario, antes de merma)
+    i.total = baseM;
 
     totalMatBase = roundMoney(totalMatBase + baseM);
   });
 
-  // 2. Cálculo de Mano de Obra (Global o por Rubro)
-  let totalMO = 0;
-  if (S.incluirMO) {
-    if (S.moModo === 'rubros' && S.moRubros) {
-      totalMO = roundMoney(
-        (parseFloat(S.moRubros.electricidad) || 0) +
-        (parseFloat(S.moRubros.paredes) || 0) +
-        (parseFloat(S.moRubros.plomeria) || 0) +
-        (parseFloat(S.moRubros.pintura) || 0)
-      );
-    } else {
-      totalMO = roundMoney(parseFloat(S.montoMOGlobal) || 0);
-    }
-  }
-
-  // 3. Opciones de Presupuesto (cada concepto redondeado antes de sumar -> cierre exacto)
-  // Opción Estándar (Recomendada):
-  const matBaseStd = roundMoney(totalMatBase);
-  const mermaStd = roundMoney(matBaseStd * desp);
-  const matStd = roundMoney(matBaseStd + mermaStd);
-  const moStd = S.incluirMO ? roundMoney(totalMO) : 0;
-  const ganStd = roundMoney(0.20 * (matStd + moStd));
-  const totalStandard = roundMoney(matStd + moStd + ganStd);
-
-  // Opción Económica: Materiales -10%, MO base (si está activa), margen 12%
-  const matBaseEcon = roundMoney(totalMatBase * 0.90);
-  const mermaEcon = roundMoney(matBaseEcon * desp);
-  const matEcon = roundMoney(matBaseEcon + mermaEcon);
-  const moEcon = S.incluirMO ? roundMoney(totalMO) : 0;
-  const ganEcon = roundMoney(0.12 * (matEcon + moEcon));
-  const totalEcon = roundMoney(matEcon + moEcon + ganEcon);
-
-  // Opción Premium: Materiales 1ª línea (+30%), MO certificada (+15%), margen 22%
-  const matBasePremium = roundMoney(totalMatBase * 1.30);
-  const mermaPremium = roundMoney(matBasePremium * desp);
-  const matPremium = roundMoney(matBasePremium + mermaPremium);
-  const moPremium = S.incluirMO ? roundMoney(totalMO * 1.15) : 0;
-  const ganPremium = roundMoney(0.22 * (matPremium + moPremium));
-  const totalPremium = roundMoney(matPremium + moPremium + ganPremium);
-
-  const isEn = S.lang === 'en';
+  // Cálculo único: Subtotal Materiales + Merma técnica seleccionada (5%, 10% o 15%)
+  const matBase = roundMoney(totalMatBase);
+  const merma = roundMoney(matBase * desp);
+  const total = roundMoney(matBase + merma);
 
   S.presup = {
-    standard: {
-      key: 'standard',
-      name: isEn ? 'Standard Proposal' : 'Opción Estándar',
-      chip: isEn ? 'Recommended' : 'Recomendada',
-      icon: '⭐',
-      desc: isEn ? 'Certified standard materials, balanced durability and formal warranty.' : 'Materiales estándar homologados, excelente durabilidad y rendimiento balanceado.',
-      matBase: matBaseStd,
-      merma: mermaStd,
-      despPct: Math.round(desp * 100),
-      mat: matStd,
-      mo: moStd,
-      incluirMO: S.incluirMO,
-      moConcepto: S.moConcepto,
-      margenPct: 20,
-      gan: ganStd,
-      total: totalStandard,
-      warranty: isEn ? '180 days (6 months)' : '180 días (6 meses)'
-    },
-    economica: {
-      key: 'economica',
-      name: isEn ? 'Budget Proposal' : 'Opción Económica',
-      chip: isEn ? 'Cost-Saver' : 'Ahorro / Accesible',
-      icon: '🏷️',
-      desc: isEn ? 'Cost-optimized materials, efficient labor and competitive margin.' : 'Materiales estándar de costo optimizado, mano de obra eficiente y margen accesible.',
-      matBase: matBaseEcon,
-      merma: mermaEcon,
-      despPct: Math.round(desp * 100),
-      mat: matEcon,
-      mo: moEcon,
-      incluirMO: S.incluirMO,
-      moConcepto: S.moConcepto,
-      margenPct: 12,
-      gan: ganEcon,
-      total: totalEcon,
-      warranty: isEn ? '60 days' : '60 días'
-    },
-    premium: {
-      key: 'premium',
-      name: isEn ? 'Premium Proposal' : 'Opción Premium',
-      chip: isEn ? 'Top Tier' : 'Alta Gama',
-      icon: '💎',
-      desc: isEn ? 'Tier-1 leading brands (Schneider, Barbieri/Knauf, Tigre, Alba), reinforced seal and 1-year extended warranty.' : 'Marcas líderes de 1ª línea (Schneider/Sica, Barbieri/Knauf, Tigre, Alba), sellado reforzado y garantía extendida por 1 año.',
-      matBase: matBasePremium,
-      merma: mermaPremium,
-      despPct: Math.round(desp * 100),
-      mat: matPremium,
-      mo: moPremium,
-      incluirMO: S.incluirMO,
-      moConcepto: S.moConcepto,
-      margenPct: 22,
-      gan: ganPremium,
-      total: totalPremium,
-      warranty: isEn ? '12 months (1 year)' : '12 meses (1 año)'
-    }
+    matBase,
+    merma,
+    despPct: Math.round(desp * 100),
+    total
   };
   saveActiveDraft();
 }
@@ -1686,12 +1413,7 @@ function applyInfl(pct) {
   const f = 1 + pct / 100;
   S.items = S.items.map(i => ({
     ...i,
-    unitMat: (i.unitMat || 0) * f,
-    unitMO: (i.unitMO || 0) * f,
-    subtMat: i.subtMat * f,
-    subtMO: i.subtMO * f,
-    gan: (i.gan || 0) * f,
-    total: i.total * f
+    unitMat: roundMoney((i.unitMat || 0) * f)
   }));
   S.inflation += pct;
   recalc();
@@ -2130,25 +1852,6 @@ function paso2() {
 
   return `
     <div class="fade-in">
-      <!-- Dual Quote Mode Switcher -->
-      <div class="dual-toggle-card">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg, #2563EB, #7C3AED);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            ${ic('git-compare', 16)}
-          </div>
-          <div>
-            <div style="font-size:13px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:6px;">
-              <span>${t('dual_switch_title')}</span>
-              <span class="chip chip-pro" style="font-size:9px;padding:1px 5px;">PRO</span>
-            </div>
-            <div style="font-size:11px;color:var(--text3);">${t('dual_switch_desc')}</div>
-          </div>
-        </div>
-        <button onclick="toggleDualMode()" class="btn-pill" style="background:${S.dualMode ? 'var(--pro)' : 'var(--surface3)'};color:${S.dualMode ? '#fff' : 'var(--text3)'};padding:5px 12px;font-size:11.5px;font-weight:800;border:none;">
-          ${S.dualMode ? t('dual_active') : t('dual_inactive')}
-        </button>
-      </div>
-
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px;">
         <div>
           <h1 style="font-size:20px;font-weight:900;color:var(--text);letter-spacing:-0.5px;margin-bottom:3px;">${t('step2_title')}</h1>
@@ -2186,8 +1889,7 @@ function paso2() {
           </div>
           ${S.items.length > 0 ? `
             <div style="text-align:right;">
-              <span style="font-size:13.5px;font-weight:900;color:var(--accent);">${curFmt(p.standard.total)}</span>
-              ${S.dualMode ? `<span style="font-size:11px;color:var(--pro);font-weight:700;margin-left:4px;">(Prem: ${curFmt(p.premium.total)})</span>` : ''}
+              <span style="font-size:13.5px;font-weight:900;color:var(--accent);">${curFmt(p.total)}</span>
             </div>
           ` : ''}
         </div>
@@ -2207,26 +1909,22 @@ function paso2() {
         `}
       </div>
 
-      ${manoDeObraCard()}
-
-      <!-- Preview Summary in Step 2 -->
+      <!-- Preview Summary in Step 2 (Solo Materiales + Merma) -->
       ${S.items.length > 0 ? `
         <div class="card" style="padding:14px;margin-top:16px;">
           <div style="font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;">${t('partial_summary')}</div>
           <div class="summary-row">
-            <span style="font-size:12px;color:var(--text2);">⭐ ${p.standard.name} (${p.standard.warranty})</span>
-            <span style="font-size:12.5px;font-weight:800;color:var(--accent);">${curFmt(p.standard.total)}</span>
+            <span style="font-size:12px;color:var(--text2);">${t('mat_insumos')}</span>
+            <span style="font-size:12.5px;font-weight:800;color:var(--text);">${curFmt(p.matBase)}</span>
           </div>
           <div class="summary-row">
-            <span style="font-size:12px;color:var(--text2);">🏷️ ${p.economica.name} (${p.economica.warranty})</span>
-            <span style="font-size:12.5px;font-weight:800;color:var(--success);">${curFmt(p.economica.total)}</span>
+            <span style="font-size:12px;color:var(--text2);">+ Merma técnica (${p.despPct}%):</span>
+            <span style="font-size:12.5px;font-weight:800;color:var(--text);">${curFmt(p.merma)}</span>
           </div>
-          ${S.dualMode ? `
-            <div class="summary-row" style="background:var(--pro-bg);padding:7px 10px;border-radius:8px;margin-top:4px;">
-              <span style="font-size:12px;color:var(--pro);font-weight:700;">💎 ${p.premium.name} (${p.premium.warranty})</span>
-              <span style="font-size:13px;font-weight:900;color:var(--pro);">${curFmt(p.premium.total)}</span>
-            </div>
-          ` : ''}
+          <div class="summary-row" style="padding-top:8px;margin-top:4px;border-top:1.5px solid var(--border);">
+            <span style="font-size:13px;color:var(--text);font-weight:900;">${t('total_presupuesto')}</span>
+            <span style="font-size:15px;font-weight:900;color:var(--accent);">${curFmt(p.total)}</span>
+          </div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">
             ${t('step2_hint')}
           </div>
@@ -2242,7 +1940,6 @@ function paso2() {
 function itemRow(item) {
   const cat = CATEGORIES[item.catId];
   const unitMat = item.unitMat || 0;
-  const unitMO = item.unitMO || 0;
 
   return `
     <div class="item-row fade-in">
@@ -2296,19 +1993,12 @@ function itemRow(item) {
 
 /* ─── PASO 3 (PRESUPUESTO FORMAL PROFESIONAL CON SELECCIÓN DE PROPUESTA) ─── */
 function paso3() {
-  const curKey = S.finalOption || 'standard';
-  const chosen = S.presup[curKey] || S.presup.standard;
-  const std = S.presup.standard;
-  const eco = S.presup.economica;
-  const prm = S.presup.premium;
+  const p = S.presup;
 
   const fecha = new Date().toLocaleDateString(S.lang === 'en' ? 'en-US' : 'es-AR', { day: '2-digit', month: 'long', year: 'numeric' });
   const nro = `P-${Date.now().toString().slice(-6)}`;
   const msg = waMsg(nro, fecha);
   const link = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-
-  const activeColor = curKey === 'standard' ? 'var(--accent)' : curKey === 'economica' ? 'var(--success)' : 'var(--pro)';
-  const activeBg = curKey === 'standard' ? 'var(--accent-bg)' : curKey === 'economica' ? 'var(--success-bg)' : 'var(--pro-bg)';
 
   return `
     <div class="fade-in">
@@ -2318,11 +2008,11 @@ function paso3() {
           ${S.isPro && S.brand.logo ? `
             <img src="${S.brand.logo}" alt="Logo" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid var(--border);" />
           ` : `
-            <div style="width:42px;height:42px;border-radius:10px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;">${ic('hammer', 20)}</div>
+            <div style="width:42px;height:42px;border-radius:10px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;">${ic('package', 20)}</div>
           `}
           <div>
             <div style="font-size:17px;font-weight:900;color:var(--text);">
-              ${S.isPro && S.brand.name ? esc(S.brand.name) : 'PresupuestAPP Obras & Servicios'}
+              ${S.isPro && S.brand.name ? esc(S.brand.name) : 'PresupuestAPP · Materiales'}
             </div>
             <div style="font-size:11.5px;color:var(--text3);margin-top:2px;">
               ${S.isPro && S.brand.taxId ? `CUIT/NIF: ${esc(S.brand.taxId)} · ` : ''}
@@ -2351,61 +2041,12 @@ function paso3() {
             <div style="font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">${t('issue_date')}</div>
             <div style="font-size:12px;font-weight:700;color:var(--text);">${fecha}</div>
             <div style="font-size:10.5px;color:var(--text3);margin-top:2px;">${t('validity_label')}</div>
-            <div style="font-size:10px;color:var(--text4);margin-top:2px;">Ref. insumos: ${S.preciosRefFecha || '2026-11-27'} (${S.preciosMoneda || 'ARS'})</div>
+            <div style="font-size:10px;color:var(--text4);margin-top:2px;">Ref. precios: ${S.preciosRefFecha || '2026-11-27'} (${S.preciosMoneda || 'ARS'})</div>
           </div>
         </div>
       </div>
 
-      <!-- SELECTOR DE PROPUESTA FINAL (SOLO VISIBLE EN PANTALLA) -->
-      <div class="card no-print" style="padding:14px;margin-bottom:14px;border:1.5px solid var(--accent);background:var(--accent-bg);">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div>
-            <div style="font-size:13px;font-weight:900;color:var(--text);display:flex;align-items:center;gap:6px;">
-              ${ic('check-circle', 15)} <span>${t('select_proposal_title')}</span>
-            </div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px;">
-              ${t('select_proposal_desc')}
-            </div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;">
-          <!-- Opción Estándar -->
-          <button type="button" onclick="setFinalOption('standard')" class="card"
-            style="padding:10px 8px;text-align:center;cursor:pointer;border:2px solid ${curKey === 'standard' ? 'var(--accent)' : 'var(--border)'};background:${curKey === 'standard' ? 'var(--surface)' : 'var(--surface2)'};box-shadow:${curKey === 'standard' ? 'var(--shadow-md)' : 'none'};transition:all var(--t) var(--spring);">
-            <div style="font-size:11px;font-weight:800;color:${curKey === 'standard' ? 'var(--accent)' : 'var(--text2)'};margin-bottom:2px;">
-              ⭐ ${std.name}
-            </div>
-            <div style="font-size:13.5px;font-weight:900;color:var(--text);">${curFmt(std.total)}</div>
-            <div style="font-size:9.5px;color:var(--text3);margin-top:2px;">${std.chip} · ${std.warranty}</div>
-            ${curKey === 'standard' ? `<div style="font-size:9px;font-weight:800;color:var(--accent);margin-top:4px;text-transform:uppercase;">${t('active_in_pdf')}</div>` : ''}
-          </button>
-
-          <!-- Opción Económica -->
-          <button type="button" onclick="setFinalOption('economica')" class="card"
-            style="padding:10px 8px;text-align:center;cursor:pointer;border:2px solid ${curKey === 'economica' ? 'var(--success)' : 'var(--border)'};background:${curKey === 'economica' ? 'var(--surface)' : 'var(--surface2)'};box-shadow:${curKey === 'economica' ? 'var(--shadow-md)' : 'none'};transition:all var(--t) var(--spring);">
-            <div style="font-size:11px;font-weight:800;color:${curKey === 'economica' ? 'var(--success)' : 'var(--text2)'};margin-bottom:2px;">
-              🏷️ ${eco.name}
-            </div>
-            <div style="font-size:13.5px;font-weight:900;color:var(--text);">${curFmt(eco.total)}</div>
-            <div style="font-size:9.5px;color:var(--text3);margin-top:2px;">${eco.chip} · ${eco.warranty}</div>
-            ${curKey === 'economica' ? `<div style="font-size:9px;font-weight:800;color:var(--success);margin-top:4px;text-transform:uppercase;">${t('active_in_pdf')}</div>` : ''}
-          </button>
-
-          <!-- Opción Premium -->
-          <button type="button" onclick="setFinalOption('premium')" class="card"
-            style="padding:10px 8px;text-align:center;cursor:pointer;border:2px solid ${curKey === 'premium' ? 'var(--pro)' : 'var(--border)'};background:${curKey === 'premium' ? 'var(--surface)' : 'var(--surface2)'};box-shadow:${curKey === 'premium' ? 'var(--shadow-md)' : 'none'};transition:all var(--t) var(--spring);">
-            <div style="font-size:11px;font-weight:800;color:${curKey === 'premium' ? 'var(--pro)' : 'var(--text2)'};margin-bottom:2px;">
-              💎 ${prm.name}
-            </div>
-            <div style="font-size:13.5px;font-weight:900;color:var(--text);">${curFmt(prm.total)}</div>
-            <div style="font-size:9.5px;color:var(--text3);margin-top:2px;">${prm.chip} · ${prm.warranty}</div>
-            ${curKey === 'premium' ? `<div style="font-size:9px;font-weight:800;color:var(--pro);margin-top:4px;text-transform:uppercase;">${t('active_in_pdf')}</div>` : ''}
-          </button>
-        </div>
-      </div>
-
-      <!-- Detalle de Partidas Computadas (Se imprime en el PDF) -->
+      <!-- Detalle de Materiales Computados (Se imprime en el PDF) -->
       <div class="card print-card" style="padding:14px;margin-bottom:12px;">
         <div style="font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;">
           ${t('table_title')}
@@ -2415,7 +2056,7 @@ function paso3() {
             <tr style="border-bottom:1.5px solid var(--border);color:var(--text3);text-align:left;">
               <th style="padding:6px 0;font-weight:700;">${t('col_task')}</th>
               <th style="padding:6px 8px;text-align:center;font-weight:700;">${t('col_qty')}</th>
-              <th style="padding:6px 0;text-align:right;font-weight:700;">Subtotal Neto</th>
+              <th style="padding:6px 0;text-align:right;font-weight:700;">${t('col_subtotal')}</th>
             </tr>
           </thead>
           <tbody>
@@ -2443,62 +2084,26 @@ function paso3() {
         </table>
       </div>
 
-      <!-- PROPUESTA SELECCIONADA (ESTA ES LA ÚNICA QUE SALE EN EL PDF) -->
-      <div class="card print-card" style="padding:16px;border-top:4px solid ${activeColor};margin-bottom:12px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:20px;">${chosen.icon}</span>
-            <div>
-              <div style="font-size:15px;font-weight:900;color:var(--text);">
-                ${chosen.name.toUpperCase()}
-              </div>
-              <div style="font-size:11px;color:var(--text3);">${chosen.desc}</div>
-            </div>
+      <!-- RESUMEN ÚNICO: MATERIALES + MERMA (ÚNICO RESULTADO EN PANTALLA Y PDF) -->
+      <div class="card print-card" style="padding:16px;border-top:4px solid var(--accent);margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:14px;font-weight:900;color:var(--text);">
+            PRESUPUESTO DE MATERIALES Y MERMA
           </div>
-          <span class="chip" style="background:${activeBg};color:${activeColor};font-size:10px;font-weight:800;">
-            ${chosen.chip}
+          <span class="chip" style="background:var(--accent-bg);color:var(--accent);font-size:10px;font-weight:800;">
+            Exclusivo Materiales
           </span>
         </div>
 
-        <div style="background:var(--surface2);border-radius:12px;padding:12px 14px;margin:14px 0;font-size:12px;">
-          <div style="font-size:11px;font-weight:800;color:var(--text);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span>Desglose Transparente de Costos</span>
-            <span class="chip" style="font-size:9.5px;padding:2px 7px;background:${chosen.incluirMO ? 'var(--accent-bg)' : 'var(--warning-bg)'};color:${chosen.incluirMO ? 'var(--accent)' : 'var(--warning)'};">
-              ${chosen.incluirMO ? '✓ Mano de Obra: ACTIVADA' : '✕ Mano de Obra: DESACTIVADA (Solo Materiales)'}
-            </span>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
-            <span style="color:var(--text2);">${t('mat_insumos')} (Cómputo neto${curKey === 'economica' ? ' · −10% ahorro' : curKey === 'premium' ? ' · +30% 1ª línea' : ''}):</span>
-            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.matBase)}</span>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
-            <span style="color:var(--text2);">+ Merma técnica de obra (${chosen.despPct}%):</span>
-            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.merma)}</span>
-          </div>
-
-          ${chosen.incluirMO ? `
-            <div style="display:flex;justify-content:space-between;margin-bottom:5px;gap:8px;">
-              <span style="color:var(--text2);">
-                + Mano de obra (${esc(chosen.moConcepto || 'Global / Conjunto')})${curKey === 'premium' && chosen.mo > 0 ? ' · +15% cert.' : ''}:
-              </span>
-              <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.mo)}</span>
-            </div>
-          ` : `
-            <div style="margin:6px 0;padding:6px 10px;background:#fffbeb;border-left:3px solid #f59e0b;border-radius:4px;font-size:11px;color:#92400e;">
-              ⚠️ <b>Mano de obra NO incluida:</b> Este presupuesto cotiza únicamente materiales e insumos.
-            </div>
-          `}
-
+        <div style="background:var(--surface2);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:12.5px;">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px;gap:8px;">
-            <span style="color:var(--text2);">+ Margen operativo, herramental y beneficio (${chosen.margenPct}%):</span>
-            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(chosen.gan)}</span>
+            <span style="color:var(--text2);">${t('mat_insumos')}</span>
+            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(p.matBase)}</span>
           </div>
 
-          <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border);">
-            <span style="color:var(--text3);">${t('garantia_formal')}</span>
-            <span style="color:${activeColor};font-weight:800;">${chosen.warranty} ✓</span>
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <span style="color:var(--text2);">+ Merma técnica (${p.despPct}%):</span>
+            <span style="color:var(--text);font-weight:700;white-space:nowrap;">${curFmt(p.merma)}</span>
           </div>
         </div>
 
@@ -2506,19 +2111,17 @@ function paso3() {
           <div>
             <span style="font-size:14px;font-weight:900;color:var(--text);">${t('total_presupuesto')}</span>
             <div style="font-size:10.5px;color:var(--text3);">
-              ${chosen.incluirMO && chosen.mo > 0
-                ? 'Suma exacta: Materiales + Merma + Mano de Obra + Margen'
-                : 'Suma exacta: Materiales + Merma + Margen operativo'}
+              ${t('total_subtext')}
             </div>
           </div>
-          <span style="font-size:24px;font-weight:900;color:${activeColor};">${curFmt(chosen.total)}</span>
+          <span style="font-size:24px;font-weight:900;color:var(--accent);">${curFmt(p.total)}</span>
         </div>
 
-        <!-- Condiciones Comerciales y Firmas en el PDF -->
+        <!-- Alcance y Pie del PDF -->
         <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--border);font-size:11px;color:var(--text3);line-height:1.5;">
           <div style="font-weight:700;color:var(--text2);margin-bottom:2px;">${t('terms_title')}</div>
           <div>${t('term_val')}</div>
-          <div>${t('term_pay')}</div>
+          <div>${t('term_scope')}</div>
           
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px;text-align:center;">
             <div style="border-top:1px solid #999;padding-top:6px;font-size:10px;color:var(--text2);">
@@ -2531,7 +2134,7 @@ function paso3() {
         </div>
       </div>
 
-      <!-- Inflation Adjustment (PRO Protected - No print) -->
+      <!-- Ajuste rápido por variación de precios (PRO - No print) -->
       <div class="card no-print" style="padding:14px;margin-bottom:12px;position:relative;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
           <div style="display:flex;align-items:center;gap:6px;">
@@ -2560,7 +2163,7 @@ function paso3() {
 
       <!-- FREE PLAN PRINT WATERMARK -->
       <div class="print-watermark ${!S.isPro ? 'active-watermark' : ''}">
-        Generado con la versión gratuita de PresupuestAPP — Actualiza a PRO para presupuestos con tu logo y membrete corporativo sin marcas de agua.
+        Generado con la versión gratuita de PresupuestAPP — Presupuesto exclusivo de materiales y merma, sin mano de obra ni otros recargos.
       </div>
 
       <!-- WhatsApp Preview (No print) -->
@@ -2568,7 +2171,7 @@ function paso3() {
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div style="display:flex;align-items:center;gap:6px;">
             <div style="width:24px;height:24px;border-radius:6px;background:var(--success-bg);display:flex;align-items:center;justify-content:center;color:var(--success);">${ic('message-circle', 13)}</div>
-            <div style="font-size:12px;font-weight:800;color:var(--text);">${t('wa_preview_title')} (${chosen.name})</div>
+            <div style="font-size:12px;font-weight:800;color:var(--text);">${t('wa_preview_title')}</div>
           </div>
         </div>
         <div class="wa-box">${esc(msg)}</div>
@@ -2577,7 +2180,7 @@ function paso3() {
       <!-- Actions (No print) -->
       <div class="no-print" style="display:flex;flex-direction:column;gap:8px;">
         <a href="${link}" target="_blank" class="btn btn-success btn-lg">
-          ${ic('message-circle', 17)} ${t('btn_send_wa')} (${chosen.name})
+          ${ic('message-circle', 17)} ${t('btn_send_wa')}
         </a>
         <button onclick="window.print()" class="btn btn-ghost btn-lg">
           ${ic('printer', 16)} ${t('btn_print_pdf')}
@@ -2798,21 +2401,17 @@ function modalLibre() {
 
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div>
-            <label class="field-label">${ic('type', 13)} Descripción del trabajo</label>
-            <input id="l-desc" class="field" type="text" placeholder="Ej: Colocación de cielorraso desmontable" value="${esc(ed?.nombre || '')}" />
-          </div>
-          <div>
-            <label class="field-label">${ic('hash', 13)} Cantidad / Unidades</label>
-            <input id="l-qty" class="field" type="number" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" step="any" placeholder="1" value="${ed?.qty || ''}" min="0.01" />
+            <label class="field-label">${ic('type', 13)} Descripción del material / insumo</label>
+            <input id="l-desc" class="field" type="text" placeholder="Ej: Placa cementicia 10mm" value="${esc(ed?.nombre || '')}" />
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div>
-              <label class="field-label">${ic('package', 13)} Costo Materiales (${COUNTRIES[S.country].symbol})</label>
-              <input id="l-mat" class="field" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="1500" value="${ed?.unitMat || ed?.opts?.mat || ''}" min="0" />
+              <label class="field-label">${ic('hash', 13)} Cantidad / Unidades</label>
+              <input id="l-qty" class="field" type="number" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" step="any" placeholder="1" value="${ed?.qty || ''}" min="0.01" />
             </div>
             <div>
-              <label class="field-label">${ic('hard-hat', 13)} Mano de obra (${COUNTRIES[S.country].symbol})</label>
-              <input id="l-mo" class="field" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="800" value="${ed?.unitMO || ed?.opts?.mo || ''}" min="0" />
+              <label class="field-label">${ic('package', 13)} Precio Unitario (${COUNTRIES[S.country].symbol})</label>
+              <input id="l-mat" class="field" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="1500" value="${ed?.unitMat || ed?.opts?.mat || ''}" min="0" />
             </div>
           </div>
         </div>
@@ -2962,12 +2561,9 @@ function confirmCatalogModal() {
           qty: qty,
           unidad: cItem.unit,
           unitMat: p.mat,
-          unitMO: 0,
           matBase,
           merma,
           subtMat,
-          subtMO: 0,
-          gan: 0,
           total: matBase,
           opts: { catalogId: cItem.id }
         };
@@ -3005,8 +2601,7 @@ function confirmModalLibre() {
     return;
   }
   const mat = parseFloat($('l-mat')?.value || 0);
-  const mo = parseFloat($('l-mo')?.value || 0);
-  const item = calcItem('libre', qty, { desc, mat, mo });
+  const item = calcItem('libre', qty, { desc, mat });
 
   if (S.editing) {
     S.items = S.items.map(i => i.id === S.editing.id ? { ...item, id: i.id } : i);
@@ -3029,13 +2624,6 @@ function quickChangeQty(id, delta) {
     return;
   }
   item.qty = newQty;
-  const pMat = item.unitMat || 0;
-  const pMO = item.unitMO || 0;
-  const desp = S.cliente.desp || 0.10;
-  item.subtMat = newQty * pMat * (1 + desp);
-  item.subtMO = newQty * pMO;
-  item.gan = 0.20 * (item.subtMat + item.subtMO);
-  item.total = item.subtMat + item.subtMO + item.gan;
   saveActiveDraft();
   recalc();
   render();
@@ -3103,74 +2691,49 @@ function triggerFieldValidationError(el) {
    WHATSAPP MESSAGE
 ═══════════════════════════════════════════════════════════ */
 function waMsg(nro, fecha) {
-  const chosen = S.presup[S.finalOption || 'standard'] || S.presup.standard;
+  const p = S.presup;
   const lineas = S.items.map(i => `  • ${i.nombre}: ${Number.isInteger(i.qty) ? i.qty : fd(i.qty)} ${i.unidad}`).join('\n');
   const headerBrand = S.isPro && S.brand.name ? `🏢 *${S.brand.name.toUpperCase()}*\n` : '';
   const cliNombre = cleanClientText(S.cliente.nombre) || (S.lang === 'en' ? 'Private Client' : 'Cliente Particular');
   const cliDir = cleanClientText(S.cliente.dir);
 
   if (S.lang === 'en') {
-    const moLineEn = chosen.incluirMO
-      ? `👷 Labor (${chosen.moConcepto || 'Scope'}): ${curFmt(chosen.mo)}`
-      : `ℹ️ Labor: Not included (Materials only)`;
-    return `${headerBrand}🔨 *JOB ESTIMATE · ${chosen.name.toUpperCase()}*
+    return `${headerBrand}📦 *MATERIALS ESTIMATE*
 ━━━━━━━━━━━━━━━━━━━━
 📋 No. ${nro} | 📅 ${fecha}
 👤 Client: ${cliNombre}
 ${cliDir ? `📍 Job site: ${cliDir}\n` : ''}
-*COMPUTED SCOPE OF WORK:*
+*COMPUTED MATERIALS:*
 ${lineas}
 
 ━━━━━━━━━━━━━━━━━━━━
-${chosen.icon} *SELECTED PROPOSAL:*
-⭐ *${chosen.name}* (${chosen.chip})
-📝 ${chosen.desc}
-🛡️ Formal warranty: *${chosen.warranty}*
+📦 Materials Subtotal: ${curFmt(p.matBase)}
+📐 Technical Waste (${p.despPct}%): ${curFmt(p.merma)}
+💰 *TOTAL ESTIMATE: ${curFmt(p.total)}*
 ━━━━━━━━━━━━━━━━━━━━
-📦 Net Materials: ${curFmt(chosen.matBase)}
-📐 Waste (${chosen.despPct}%):   ${curFmt(chosen.merma)}
-${moLineEn}
-📊 Margin (${chosen.margenPct}%):   ${curFmt(chosen.gan)}
-💰 *TOTAL AMOUNT: ${curFmt(chosen.total)}*
-━━━━━━━━━━━━━━━━━━━━
+ℹ️ _Exclusively materials & waste (excludes labor and any additional surcharges)._
+⏰ Price validity: *72 hours*
 
-⏰ Quote validity: *72 hours*
-✅ To approve and schedule work, reply with:
-*"APPROVED"*
-
-_Professional estimate generated with PresupuestAPP_`;
+_Estimate generated with PresupuestAPP_`;
   }
 
-  const moLineEs = chosen.incluirMO
-    ? `👷 Mano de obra (${chosen.moConcepto || 'Conjunto'}): ${curFmt(chosen.mo)}`
-    : `ℹ️ Mano de obra: No incluida (solo materiales)`;
-
-  return `${headerBrand}🔨 *PRESUPUESTO DE OBRA · ${chosen.name.toUpperCase()}*
+  return `${headerBrand}📦 *PRESUPUESTO DE MATERIALES Y MERMA*
 ━━━━━━━━━━━━━━━━━━━━
 📋 N° ${nro} | 📅 ${fecha}
 👤 Cliente: ${cliNombre}
 ${cliDir ? `📍 Obra: ${cliDir}\n` : ''}
-*TRABAJOS Y MATERIALES COMPUTADOS:*
+*MATERIALES COMPUTADOS:*
 ${lineas}
 
 ━━━━━━━━━━━━━━━━━━━━
-${chosen.icon} *PROPUESTA SELECCIONADA:*
-⭐ *${chosen.name}* (${chosen.chip})
-📝 ${chosen.desc}
-🛡️ Garantía formal: *${chosen.warranty}*
+📦 Subtotal Materiales: ${curFmt(p.matBase)}
+📐 Merma técnica (${p.despPct}%): ${curFmt(p.merma)}
+💰 *TOTAL DEL PRESUPUESTO: ${curFmt(p.total)}*
 ━━━━━━━━━━━━━━━━━━━━
-📦 Materiales neto: ${curFmt(chosen.matBase)}
-📐 Merma (${chosen.despPct}%):     ${curFmt(chosen.merma)}
-${moLineEs}
-📊 Margen (${chosen.margenPct}%):    ${curFmt(chosen.gan)}
-💰 *TOTAL FINAL: ${curFmt(chosen.total)}*
-━━━━━━━━━━━━━━━━━━━━
+ℹ️ _Presupuesto exclusivo de materiales y merma, sin mano de obra ni otros recargos._
+⏰ Validez de precios: *72 hs*
 
-⏰ Validez: *72 hs* (sujeto a variación de mercado)
-✅ Para confirmar e iniciar los trabajos, responder:
-*"APROBADO"*
-
-_Presupuesto formal emitido con PresupuestAPP_`;
+_Presupuesto emitido con PresupuestAPP_`;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -3229,14 +2792,6 @@ function go2() {
 
 function setDesp(v) {
   S.cliente.desp = v;
-  // Recalculate existing items with new waste factor
-  S.items.forEach(it => {
-    if (it.unitMat) {
-      it.subtMat = it.qty * it.unitMat * (1 + v);
-      it.gan = 0.20 * (it.subtMat + it.subtMO);
-      it.total = it.subtMat + it.subtMO + it.gan;
-    }
-  });
   saveActiveDraft();
   recalc();
   render();
@@ -3258,18 +2813,6 @@ function toggleLang() {
     }
   });
   recalc();
-  render();
-}
-
-function toggleDualMode() {
-  S.dualMode = !S.dualMode;
-  saveActiveDraft();
-  render();
-}
-
-function setFinalOption(opt) {
-  S.finalOption = opt;
-  saveActiveDraft();
   render();
 }
 
@@ -3296,17 +2839,8 @@ function saveCurrentProject() {
     id,
     cliente: { ...S.cliente },
     items: [ ...S.items ],
-    dualMode: S.dualMode,
-    finalOption: S.finalOption || 'standard',
-    incluirMO: S.incluirMO,
-    montoMOGlobal: S.montoMOGlobal,
-    moModo: S.moModo,
-    moRubros: S.moRubros,
-    moConcepto: S.moConcepto,
     totals: {
-      standard: S.presup?.standard?.total || 0,
-      economica: S.presup?.economica?.total || 0,
-      premium: S.presup?.premium?.total || 0
+      total: S.presup?.total || 0
     },
     updatedAt: new Date().toISOString()
   };
@@ -3328,13 +2862,6 @@ function loadProject(id) {
   if (!p) return;
   S.cliente = { ...p.cliente };
   S.items = [ ...p.items ];
-  S.dualMode = p.dualMode !== undefined ? p.dualMode : true;
-  if (p.finalOption) S.finalOption = p.finalOption;
-  S.incluirMO = p.incluirMO !== undefined ? p.incluirMO : true;
-  S.montoMOGlobal = parseFloat(p.montoMOGlobal) || 0;
-  S.moModo = p.moModo || 'global';
-  S.moRubros = p.moRubros || { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0 };
-  S.moConcepto = p.moConcepto || 'Mano de obra integral de obra e instalaciones';
   S.currentProjectId = p.id;
   S.paso = S.items.length > 0 ? 2 : 1;
   saveActiveDraft();
@@ -3407,8 +2934,7 @@ function projectsModal() {
                       📍 ${esc(p.cliente.dir || 'Sin dirección')} · ${p.items.length} partidas · ${new Date(p.updatedAt).toLocaleDateString()}
                     </div>
                     <div style="font-size:12px;font-weight:800;color:var(--accent);margin-top:4px;">
-                      Estándar: ${curFmt(p.totals?.standard || 0)}
-                      ${p.dualMode ? `<span style="color:var(--pro);margin-left:6px;">· Premium: ${curFmt(p.totals?.premium || 0)}</span>` : ''}
+                      Total Materiales + Merma: ${curFmt(p.totals?.total ?? p.totals?.standard ?? 0)}
                     </div>
                   </div>
                   <div style="display:flex;gap:4px;">
@@ -3629,7 +3155,6 @@ function selectCountry(cId) {
   S.country = cId;
   S.countryModal = false;
   // Recalculate existing items with prices of selected country
-  const desp = S.cliente.desp || 0.10;
   S.items.forEach(it => {
     if (it.catalogId && it.catId in CATEGORIES_CATALOG) {
       const cat = CATEGORIES_CATALOG[it.catId];
@@ -3638,11 +3163,6 @@ function selectCountry(cId) {
         if (found) {
           const p = found.prices[cId] || found.prices.ar;
           it.unitMat = p.mat;
-          it.unitMO = p.mo;
-          it.subtMat = it.qty * p.mat * (1 + desp);
-          it.subtMO = it.qty * p.mo;
-          it.gan = 0.20 * (it.subtMat + it.subtMO);
-          it.total = it.subtMat + it.subtMO + it.gan;
         }
       });
     }
@@ -3780,7 +3300,7 @@ function pricesModal() {
         </div>
 
         <div style="padding:10px 12px;background:var(--accent-bg);border-radius:10px;color:var(--accent-h);font-size:11.5px;line-height:1.45;margin-bottom:12px;">
-          💡 <b>Origen de precios:</b> Cargado dinámicamente desde <code>data/precios_presupuestapp.json</code>. La mano de obra se configura por conjunto o monto global en el Paso 2.
+          💡 <b>Origen de precios:</b> Cargado dinámicamente desde <code>data/precios_presupuestapp.json</code> (solo precios unitarios de materiales).
         </div>
 
         <div style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;font-size:12px;padding-right:4px;">
@@ -3927,7 +3447,7 @@ function upsellModal() {
 
 function handleInflationClick(pct) {
   if (!S.isPro) { openUpsellModal('inflation'); return; }
-  if (!confirm(`¿Aplicar ajuste de +${pct}% por inflación a los materiales y mano de obra?`)) return;
+  if (!confirm(`¿Aplicar ajuste de +${pct}% por variación de precios a los materiales?`)) return;
   applyInfl(pct);
   render();
 }
@@ -3943,7 +3463,7 @@ function simulateProActivation() {
   if (S.user) { S.user.plan = 'pro'; saveUserToStorage(S.user); }
   S.upsellModal = false;
   render();
-  alert('🎉 ¡Felicitaciones! Plan PRO activado con membrete propio, presupuestos duales ilimitados y sin marcas de agua.');
+  alert('🎉 ¡Felicitaciones! Plan PRO activado con membrete propio, presupuestos ilimitados y sin marcas de agua.');
 }
 
 function toggleProDemo() {
@@ -3968,12 +3488,6 @@ function newBudget() {
     cliente: { nombre: '', dir: '', desp: 0.10 },
     items: [],
     presup: null,
-    incluirMO: true,
-    montoMOGlobal: 0,
-    moModo: 'global',
-    moRubros: { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0 },
-    moConcepto: 'Mano de obra integral de obra e instalaciones',
-    finalOption: 'standard',
     inflation: 0,
     _id: Date.now(),
     modal: false,
@@ -4145,10 +3659,10 @@ function aiChatModal() {
       <!-- SUGGESTION CHIPS -->
       ${S.aiMessages.length <= 2 ? `
         <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] shrink-0 no-scrollbar">
-          <button onclick="sendQuickAiPrompt('8 bocas de luz con cañería y térmicas')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">⚡ 8 bocas de luz</button>
-          <button onclick="sendQuickAiPrompt('Pared de drywall de 15 metros cuadrados con aislación')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">🧱 15m² Drywall</button>
-          <button onclick="sendQuickAiPrompt('Pintar 50 metros cuadrados con látex lavable interior')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">🎨 Pintar 50m²</button>
-          <button onclick="sendQuickAiPrompt('Baño completo con cañería de termofusión y desagües')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">💧 Baño completo</button>
+          <button onclick="sendQuickAiPrompt('Materiales para 8 bocas de luz con cañería y térmicas')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">⚡ 8 bocas de luz</button>
+          <button onclick="sendQuickAiPrompt('Materiales para pared de drywall de 15m² con aislación')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">🧱 15m² Drywall</button>
+          <button onclick="sendQuickAiPrompt('Pintura y materiales para 50m² interior')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">🎨 Pintar 50m²</button>
+          <button onclick="sendQuickAiPrompt('Materiales sanitarios para baño completo')" class="whitespace-nowrap px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:border-blue-500 text-slate-700 dark:text-slate-300 font-medium transition">💧 Baño completo</button>
         </div>
       ` : ''}
 
@@ -4211,24 +3725,6 @@ function renderAiChatMessage(msg, idx, cInfo) {
           ${formattedText}
         </div>
 
-        <!-- ESTIMACIÓN DE MANO DE OBRA POR CONJUNTO / AMBIENTE -->
-        ${msg.laborEstimate ? `
-          <div class="ai-takeoff-card p-3 shadow-md border-amber-300 dark:border-amber-700/60 bg-amber-50/50 dark:bg-amber-950/20">
-            <div class="flex items-center justify-between pb-2 border-b border-amber-200/60 dark:border-amber-800/40 mb-2">
-              <span class="font-bold text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                ${ic('hard-hat', 13)} Mano de Obra por Conjunto / Ambiente
-              </span>
-              <span class="text-xs text-amber-900 dark:text-amber-200 font-black">${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum(msg.laborEstimate.amount)}</span>
-            </div>
-            <div class="text-[11px] text-slate-700 dark:text-slate-300 mb-2.5 leading-relaxed">
-              Alcance: <b>${escapeHtml(msg.laborEstimate.scope || 'Trabajo completo')}</b>
-            </div>
-            <button onclick="applyAiLaborToBudget(${idx})" class="w-full py-2 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
-              ${ic('check-circle', 14)} Aplicar esta Mano de Obra al Presupuesto (${cInfo.sym || cInfo.symbol || '$'} ${safeFormatNum(msg.laborEstimate.amount)})
-            </button>
-          </div>
-        ` : ''}
-
         <!-- SUGGESTED BUDGET ITEMS CARD -->
         ${msg.items && msg.items.length > 0 ? `
           <div class="ai-takeoff-card p-3 shadow-md border-purple-200 dark:border-purple-900/50">
@@ -4263,30 +3759,6 @@ function renderAiChatMessage(msg, idx, cInfo) {
   `;
 }
 
-function applyAiLaborToBudget(msgIndex) {
-  const msg = S.aiMessages[msgIndex];
-  if (!msg || !msg.laborEstimate) return;
-
-  S.incluirMO = true; // Activa el interruptor de mano de obra
-  S.moModo = 'global';
-  S.montoMOGlobal = parseFloat(msg.laborEstimate.amount) || 0;
-  if (msg.laborEstimate.scope) S.moConcepto = msg.laborEstimate.scope;
-
-  recalc();
-  saveActiveDraft();
-
-  S.paso = 2;
-  render();
-
-  alert('👷 ¡Mano de obra aplicada con éxito al presupuesto! (' + curFmt(S.montoMOGlobal) + ')');
-
-  setTimeout(() => {
-    const el = document.getElementById('mo-config-card') || document.querySelector('.card');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, 150);
-}
-
-
 function formatAiMarkdown(text) {
   if (!text) return '';
   let formatted = escapeHtml(text);
@@ -4305,7 +3777,7 @@ function escapeHtml(str) {
 
 function calcAiItemsTotal(items) {
   if (!items) return 0;
-  return items.reduce((acc, it) => acc + ((it.unitPrice || 0) + (it.laborUnitPrice || 0)) * (it.qty || 1), 0);
+  return items.reduce((acc, it) => acc + roundMoney((it.unitPrice || 0) * (it.qty || 1)), 0);
 }
 
 function sendQuickAiPrompt(text) {
@@ -4338,8 +3810,7 @@ async function sendAiMessage() {
     S.aiMessages.push({
       role: 'assistant',
       text: result.text,
-      items: result.items,
-      laborEstimate: result.laborEstimate || null
+      items: result.items
     });
   } catch (err) {
     console.error('Error in AI Assistant:', err);
@@ -4426,25 +3897,16 @@ async function callGeminiApi(prompt) {
   const cCurr = cInfo.curr || cInfo.code || 'ARS';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(S.geminiApiKey);
 
-  const itemsSummary = S.items.length > 0
-    ? S.items.map(it => `- ${it.nombre}: ${it.qty} ${it.unidad}`).join('\n')
-    : '(Sin ítems cargados aún en el cómputo)';
-
   const fence = '```';
-  const systemInstruction = 'Eres el Asistente Técnico y Estimador de Presupuestos de Obras de PresupuestAPP.\n' +
+  const systemInstruction = 'Eres el Asistente Técnico de Cómputo de Materiales de PresupuestAPP.\n' +
     'País del usuario: ' + S.country.toUpperCase() + ' (Moneda: ' + cSym + ' ' + cCurr + ').\n' +
-    'Ítems actualmente cargados en el cómputo:\n' + itemsSummary + '\n\n' +
-    'REGLA CLAVE DE MANO DE OBRA: Nunca cotices mano de obra pegada a cada tornillo o material suelto. ' +
-    'Los materiales llevan laborUnitPrice: 0. La mano de obra se estima como un CONJUNTO INTEGRAL por ambiente, rubro o instalación completa (por ej. habitación, baño o cantidad de bocas).\n' +
-    'Cuando corresponda listar materiales, incluye al final un bloque:\n' +
+    'REGLA ESTRICTA: PresupuestAPP cotiza EXCLUSIVAMENTE materiales e insumos (el porcentaje de merma se aplica luego en la app). ' +
+    'NO calcules ni incluyas mano de obra ni recargos adicionales.\n' +
+    'Incluye al final un bloque JSON estricto con los materiales calculados:\n' +
     fence + 'json:items\n' +
-    '[{"name": "Material", "unit": "u / m / m² / kg / bolsa", "qty": 10, "unitPrice": 1200, "laborUnitPrice": 0, "category": "electricidad | paredes | plomeria | pintura | libre"}]\n' +
+    '[{"name": "Material", "unit": "u / m / m² / kg / bolsa", "qty": 10, "unitPrice": 1200, "category": "electricidad | paredes | plomeria | pintura | libre"}]\n' +
     fence + '\n' +
-    'Y siempre que el usuario consulte o implique mano de obra, incluye también un bloque:\n' +
-    fence + 'json:labor\n' +
-    '{"amount": 180000, "scope": "Descripción breve del trabajo completo por conjunto/ambiente"}\n' +
-    fence + '\n' +
-    'Usa valores monetarios realistas acorde al país (' + cSym + ' ' + cCurr + ').';
+    'Usa precios unitarios de materiales realistas acorde al país (' + cSym + ' ' + cCurr + ').';
 
   const payload = {
     contents: [
@@ -4467,7 +3929,6 @@ async function callGeminiApi(prompt) {
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
   let items = [];
-  let laborEstimate = null;
   let displayText = rawText;
 
   const itemsRegex = new RegExp('```json:items\\s*([\\s\\S]*?)```', 'i');
@@ -4477,7 +3938,7 @@ async function callGeminiApi(prompt) {
     try {
       const parsed = JSON.parse(itemsMatch[1].trim());
       if (Array.isArray(parsed)) {
-        items = parsed.map(x => ({ ...x, laborUnitPrice: 0 }));
+        items = parsed;
         displayText = displayText.replace(itemsMatch[0], '').trim();
       }
     } catch (e) {
@@ -4485,24 +3946,11 @@ async function callGeminiApi(prompt) {
     }
   }
 
-  const laborRegex = new RegExp('```json:labor\\s*([\\s\\S]*?)```', 'i');
-  const laborMatch = rawText.match(laborRegex);
-  if (laborMatch) {
-    try {
-      const parsedLabor = JSON.parse(laborMatch[1].trim());
-      if (parsedLabor && typeof parsedLabor.amount !== 'undefined') {
-        laborEstimate = {
-          amount: Math.round(parseFloat(parsedLabor.amount) || 0),
-          scope: parsedLabor.scope || 'Mano de obra integral por conjunto'
-        };
-      }
-      displayText = displayText.replace(laborMatch[0], '').trim();
-    } catch (e) {
-      console.warn('Could not parse JSON labor from Gemini response:', e);
-    }
+  if (items.length === 0) {
+    items = localFallbackItems(prompt);
   }
 
-  return { text: displayText, items, laborEstimate };
+  return { text: displayText, items };
 }
 
 /* ─── MOTOR LOCAL INTELIGENTE (OFFLINE / SIN API KEY) ────── */
@@ -4516,106 +3964,55 @@ async function localAiParser(prompt) {
     mult: rawCInfo.mult || (S.country === 'ar' ? 1 : 0.001)
   };
 
-  // Extraer números de cantidad o medidas (ej: 4x4, 15m2, 8 bocas)
   const roomMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*[xX*]\s*(\d+(?:[.,]\d+)?)/);
   const numMatch = lower.match(/(\d+(?:[.,]\d+)?)/);
   const qtyNum = numMatch ? parseFloat(numMatch[1].replace(',', '.')) : 0;
 
-  let category = 'libre';
   let explanation = '';
   let items = [];
-  let laborEstimate = null;
-
-  // Si consulta por los ítems ya cargados en el cómputo actual:
-  const asksComputed = lower.includes('cargados') || lower.includes('cómputo') || lower.includes('computo') || lower.includes('presupuesto actual');
-  if (asksComputed && S.items && S.items.length > 0) {
-    const byCat = { electricidad: 0, paredes: 0, plomeria: 0, pintura: 0, libre: 0 };
-    S.items.forEach(it => {
-      const cat = byCat[it.catId] !== undefined ? it.catId : 'libre';
-      byCat[cat] += roundMoney(it.matBase || (it.qty * (it.unitMat || 0)));
-    });
-    const estElec = byCat.electricidad > 0 ? Math.max(45000, roundMoney(byCat.electricidad * 0.95)) : 0;
-    const estParedes = byCat.paredes > 0 ? Math.max(60000, roundMoney(byCat.paredes * 0.80)) : 0;
-    const estPlom = byCat.plomeria > 0 ? Math.max(75000, roundMoney(byCat.plomeria * 0.90)) : 0;
-    const estPint = byCat.pintura > 0 ? Math.max(55000, roundMoney(byCat.pintura * 1.15)) : 0;
-    const estLibre = byCat.libre > 0 ? Math.max(30000, roundMoney(byCat.libre * 0.75)) : 0;
-    const totalEst = roundMoney(estElec + estParedes + estPlom + estPint + estLibre);
-    const rubrosActivos = [
-      estElec > 0 ? 'Electricidad' : '',
-      estParedes > 0 ? 'Paredes / Albañilería' : '',
-      estPlom > 0 ? 'Sanitarios' : '',
-      estPint > 0 ? 'Pintura' : '',
-      estLibre > 0 ? 'Partidas varias' : ''
-    ].filter(Boolean).join(', ');
-    return {
-      text: `Analicé los **${S.items.length} ítems** cargados en tu cómputo (${rubrosActivos}). Como referencia global por conjunto de obra e instalación completa, estimo una mano de obra integral de **${cInfo.sym} ${safeFormatNum(totalEst)}**. Puedes aplicarla directamente con el botón de abajo.`,
-      items: [],
-      laborEstimate: {
-        amount: totalEst,
-        scope: `Mano de obra integral (${rubrosActivos})`
-      }
-    };
-  }
 
   if (lower.includes('luz') || lower.includes('boca') || lower.includes('electr') || lower.includes('enchufe') || lower.includes('toma') || lower.includes('termica') || lower.includes('cable')) {
-    category = 'electricidad';
     const bocas = qtyNum > 0 ? qtyNum : 8;
-    const moTotalBocas = Math.round(bocas * 18000);
-    explanation = `He preparado el cómputo de materiales para **${bocas} bocas eléctricas** con cañería, cajas y cableado. La mano de obra se calcula como un conjunto integral (${cInfo.sym} ${safeFormatNum(moTotalBocas)}) para el trabajo completo con conexionado de tablero y pruebas reglamentarias.`;
+    explanation = `He preparado el cómputo de **materiales e insumos para ${bocas} bocas eléctricas** (cajas, caño corrugado, cableado, módulos y protecciones). Al agregarlos al presupuesto se aplicará únicamente el porcentaje de merma seleccionado.`;
     items = [
-      { name: 'Caja rectangular 5x10 embutir', unit: 'u', qty: bocas, unitPrice: getCatPrice('electricidad', 'elec_caja_rect', 'mat') || 550, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Caja octogonal de techo', unit: 'u', qty: Math.ceil(bocas * 0.5), unitPrice: getCatPrice('electricidad', 'elec_caja_oct', 'mat') || 600, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Caño corrugado ignífugo 3/4" (m)', unit: 'm', qty: Math.round(bocas * 5), unitPrice: getCatPrice('electricidad', 'elec_cano_corr', 'mat') || 750, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Cable unipolar 2.5mm² (Tomas) (m)', unit: 'm', qty: Math.round(bocas * 12), unitPrice: getCatPrice('electricidad', 'elec_cable_25', 'mat') || 1050, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Cable unipolar 1.5mm² (Luces) (m)', unit: 'm', qty: Math.round(bocas * 8), unitPrice: getCatPrice('electricidad', 'elec_cable_15', 'mat') || 650, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Módulo toma corriente 10A / Punto', unit: 'u', qty: bocas, unitPrice: getCatPrice('electricidad', 'elec_mod_10a', 'mat') || 2100, laborUnitPrice: 0, category: 'electricidad' },
-      { name: 'Tablero principal + Térmica bipolar', unit: 'u', qty: 1, unitPrice: 26000, laborUnitPrice: 0, category: 'electricidad' }
+      { name: 'Caja rectangular 5x10', unit: 'u', qty: bocas, unitPrice: getCatPrice('electricidad', 'elec_caja_rect') || 550, category: 'electricidad' },
+      { name: 'Caja octogonal de techo', unit: 'u', qty: Math.ceil(bocas * 0.5), unitPrice: getCatPrice('electricidad', 'elec_caja_oct') || 600, category: 'electricidad' },
+      { name: 'Caño corrugado (m)', unit: 'm', qty: Math.round(bocas * 5), unitPrice: getCatPrice('electricidad', 'elec_cano_corr') || 750, category: 'electricidad' },
+      { name: 'Cable unipolar 2.5mm² (m)', unit: 'm', qty: Math.round(bocas * 12), unitPrice: getCatPrice('electricidad', 'elec_cable_25') || 1050, category: 'electricidad' },
+      { name: 'Cable unipolar 1.5mm² (m)', unit: 'm', qty: Math.round(bocas * 8), unitPrice: getCatPrice('electricidad', 'elec_cable_15') || 650, category: 'electricidad' },
+      { name: 'Módulo toma corriente 10A', unit: 'u', qty: bocas, unitPrice: getCatPrice('electricidad', 'elec_mod_10a') || 2100, category: 'electricidad' },
+      { name: 'Tablero principal (4 a 8 módulos)', unit: 'u', qty: 1, unitPrice: getCatPrice('electricidad', 'elec_tab_prin') || 11500, category: 'electricidad' },
+      { name: 'Térmica bipolar 16A/25A', unit: 'u', qty: 1, unitPrice: getCatPrice('electricidad', 'elec_termica') || 14500, category: 'electricidad' }
     ];
-    laborEstimate = {
-      amount: moTotalBocas,
-      scope: `Instalación eléctrica completa de ${bocas} bocas, cañerías, cableado y armado de tablero`
-    };
   } else if (lower.includes('baño') || lower.includes('sanitar') || lower.includes('inodoro') || lower.includes('bidet') || lower.includes('griferia') || lower.includes('plomer')) {
-    category = 'plomeria';
-    const moTotalBano = 320000;
-    explanation = `He preparado el listado de materiales para **instalación sanitaria completa de baño**. La mano de obra se cotiza como un conjunto completo (${cInfo.sym} ${safeFormatNum(moTotalBano)}) que abarca tendido de agua fría y caliente por termofusión, desagües cloacales con junta O-Ring, ventilación y fijación de artefactos.`;
+    explanation = `He preparado el listado de **materiales sanitarios para baño completo** (cañerías de termofusión, accesorios, llaves de paso y desagües cloacales). Exclusivo de materiales y merma.`;
     items = [
-      { name: 'Caño termofusión agua fría/caliente 20mm (m)', unit: 'm', qty: 12, unitPrice: getCatPrice('plomeria', 'san_termo_20', 'mat') || 1850, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Caño termofusión 25mm (m)', unit: 'm', qty: 6, unitPrice: getCatPrice('plomeria', 'san_termo_25', 'mat') || 2600, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Codos 90° y cuplas termofusión (kit)', unit: 'u', qty: 16, unitPrice: 1000, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Llave de paso esférica con campana', unit: 'u', qty: 2, unitPrice: getCatPrice('plomeria', 'san_llave_paso', 'mat') || 12500, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Caño desagüe cloacal 110mm (m)', unit: 'm', qty: 4, unitPrice: getCatPrice('plomeria', 'san_desague_110', 'mat') || 8200, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Caño desagüe 40mm (m)', unit: 'm', qty: 6, unitPrice: getCatPrice('plomeria', 'san_desague_40', 'mat') || 2800, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Pileta de patio sifonada con rejilla inox', unit: 'u', qty: 1, unitPrice: getCatPrice('plomeria', 'san_pileta_patio', 'mat') || 9500, laborUnitPrice: 0, category: 'plomeria' },
-      { name: 'Kit instalación inodoro y bidet', unit: 'u', qty: 1, unitPrice: getCatPrice('plomeria', 'san_kit_inodoro', 'mat') || 14500, laborUnitPrice: 0, category: 'plomeria' }
+      { name: 'Caño termofusión agua fría/caliente 20mm (m)', unit: 'm', qty: 12, unitPrice: getCatPrice('plomeria', 'san_termo_20') || 1850, category: 'plomeria' },
+      { name: 'Caño termofusión 25mm (m)', unit: 'm', qty: 6, unitPrice: getCatPrice('plomeria', 'san_termo_25') || 2600, category: 'plomeria' },
+      { name: 'Codos 90° termofusión (u)', unit: 'u', qty: 10, unitPrice: getCatPrice('plomeria', 'san_codo_90') || 850, category: 'plomeria' },
+      { name: 'Cuplas / Te termofusión (u)', unit: 'u', qty: 6, unitPrice: getCatPrice('plomeria', 'san_cupla_te') || 1100, category: 'plomeria' },
+      { name: 'Llave de paso esférica', unit: 'u', qty: 2, unitPrice: getCatPrice('plomeria', 'san_llave_paso') || 12500, category: 'plomeria' },
+      { name: 'Caño desagüe 110mm (m)', unit: 'm', qty: 4, unitPrice: getCatPrice('plomeria', 'san_desague_110') || 8200, category: 'plomeria' },
+      { name: 'Caño PVC/Polipropileno desagüe 40mm (m)', unit: 'm', qty: 6, unitPrice: getCatPrice('plomeria', 'san_desague_40') || 2800, category: 'plomeria' },
+      { name: 'Pileta de patio / Rejilla sifonada', unit: 'u', qty: 1, unitPrice: getCatPrice('plomeria', 'san_pileta_patio') || 9500, category: 'plomeria' },
+      { name: 'Kit instalación de inodoro y bidet', unit: 'u', qty: 1, unitPrice: getCatPrice('plomeria', 'san_kit_inodoro') || 14500, category: 'plomeria' }
     ];
-    laborEstimate = {
-      amount: moTotalBano,
-      scope: 'Mano de obra completa instalación sanitaria y desagües de baño'
-    };
   } else if (lower.includes('drywall') || lower.includes('durlock') || lower.includes('placa') || lower.includes('tabique') || lower.includes('yeso')) {
-    category = 'paredes';
     const m2 = qtyNum > 0 ? qtyNum : 15;
-    const placas = Math.ceil((m2 / 2.88) * 1.10);
+    const placas = Math.ceil((m2 / 2.88) * 2);
     const montantes = Math.ceil(m2 * 0.85);
     const soleras = Math.ceil(m2 * 0.45);
-    const moTotalDrywall = Math.round(m2 * 12500);
-    explanation = `Cálculo técnico para **${m2} m² de tabique en sistema Drywall**. Los materiales se detallan como insumos netos. La mano de obra se presupuesta por el conjunto terminado (${cInfo.sym} ${safeFormatNum(moTotalDrywall)}) incluyendo replanteo, armado de estructura y tomado de juntas con masilla.`;
+    explanation = `Cálculo neto de **materiales para ${m2} m² de tabique en Construcción en Seco** (placas, perfilería, fijaciones, masilla y aislante). La merma se suma según el porcentaje elegido en el presupuesto.`;
     items = [
-      { name: 'Placa de yeso estándar 12.5mm (u)', unit: 'u', qty: placas, unitPrice: getCatPrice('paredes', 'seco_placa_std', 'mat') || 16500, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Perfil Montante 70mm (u)', unit: 'u', qty: montantes, unitPrice: getCatPrice('paredes', 'seco_montante', 'mat') || 6850, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Perfil Solera 70mm (u)', unit: 'u', qty: soleras, unitPrice: getCatPrice('paredes', 'seco_solera', 'mat') || 5900, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Bolsa de tornillos T2 para placa (100u)', unit: 'bolsa', qty: Math.ceil(m2 / 10), unitPrice: 2200, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Cinta de papel para juntas (m)', unit: 'm', qty: Math.round(m2 * 2.2), unitPrice: 120, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Masilla para drywall (kg)', unit: 'kg', qty: Math.round(m2 * 1.6), unitPrice: 2450, laborUnitPrice: 0, category: 'paredes' },
-      { name: 'Lana de vidrio aislante (m²)', unit: 'm²', qty: Math.round(m2), unitPrice: 5800, laborUnitPrice: 0, category: 'paredes' }
+      { name: 'Placa de yeso estándar 12.5mm (u)', unit: 'u', qty: placas, unitPrice: getCatPrice('paredes', 'seco_placa_std') || 16500, category: 'paredes' },
+      { name: 'Perfil Montante 70mm (u)', unit: 'u', qty: montantes, unitPrice: getCatPrice('paredes', 'seco_montante') || 6850, category: 'paredes' },
+      { name: 'Perfil Solera 70mm (u)', unit: 'u', qty: soleras, unitPrice: getCatPrice('paredes', 'seco_solera') || 5900, category: 'paredes' },
+      { name: 'Bolsa de tornillos T2 para placa (100u)', unit: 'bolsa', qty: Math.ceil(m2 / 10), unitPrice: getCatPrice('paredes', 'seco_torn_t2') || 2200, category: 'paredes' },
+      { name: 'Cinta de papel para juntas (m)', unit: 'm', qty: Math.round(m2 * 2.2), unitPrice: getCatPrice('paredes', 'seco_cinta_papel') || 120, category: 'paredes' },
+      { name: 'Masilla para drywall (kg)', unit: 'kg', qty: Math.round(m2 * 1.6), unitPrice: getCatPrice('paredes', 'seco_masilla') || 2450, category: 'paredes' },
+      { name: 'Lana de vidrio aislante (m²)', unit: 'm²', qty: Math.round(m2), unitPrice: getCatPrice('paredes', 'seco_lana') || 5800, category: 'paredes' }
     ];
-    laborEstimate = {
-      amount: moTotalDrywall,
-      scope: `Mano de obra armado y masillado tabique Drywall (${m2} m²)`
-    };
   } else if (lower.includes('pint') || lower.includes('habitaci') || lower.includes('pieza') || lower.includes('cuarto') || lower.includes('pared')) {
-    category = 'pintura';
     let m2 = 45;
     if (roomMatch) {
       const w = parseFloat(roomMatch[1]), l = parseFloat(roomMatch[2]);
@@ -4624,47 +4021,37 @@ async function localAiParser(prompt) {
       m2 = qtyNum;
     }
     const baldes20 = Math.ceil(m2 / 100);
-    const moTotalPintura = Math.round(m2 * 5500);
-    explanation = `He preparado el cómputo de materiales para **${m2} m² de pintura interior** (habitación/ambiente). La mano de obra se presupuesta por el ambiente completo (${cInfo.sym} ${safeFormatNum(moTotalPintura)}) con preparación de superficie, lijado, fijador y 2 manos de látex lavable.`;
+    explanation = `He preparado el cómputo de **materiales de pinturería para ${m2} m²** (látex, sellador, enduido, lijas, cinta y rodillo). Solo insumos y merma.`;
     items = [
-      { name: 'Pintura Látex Interior 20L', unit: 'u', qty: baldes20, unitPrice: getCatPrice('pintura', 'pint_latex_20l', 'mat') || 110000, laborUnitPrice: 0, category: 'pintura' },
-      { name: 'Sellador Fijador concentrado 1L', unit: 'u', qty: Math.max(1, Math.ceil(m2 / 40)), unitPrice: 11500, laborUnitPrice: 0, category: 'pintura' },
-      { name: 'Enduido plástico interior (kg)', unit: 'kg', qty: Math.max(2, Math.round(m2 * 0.15)), unitPrice: 4200, laborUnitPrice: 0, category: 'pintura' },
-      { name: 'Lija para pared (pliegos)', unit: 'u', qty: Math.max(3, Math.ceil(m2 / 15)), unitPrice: 950, laborUnitPrice: 0, category: 'pintura' },
-      { name: 'Cinta de enmascarar (m)', unit: 'm', qty: 50, unitPrice: 150, laborUnitPrice: 0, category: 'pintura' },
-      { name: 'Rodillo antigota 22cm', unit: 'u', qty: 1, unitPrice: 9800, laborUnitPrice: 0, category: 'pintura' }
+      { name: 'Pintura Látex Interior 20L', unit: 'u', qty: baldes20, unitPrice: getCatPrice('pintura', 'pint_latex_20l') || 110000, category: 'pintura' },
+      { name: 'Sellador Fijador concentrado 1L', unit: 'u', qty: Math.max(1, Math.ceil(m2 / 40)), unitPrice: getCatPrice('pintura', 'pint_sellador') || 11500, category: 'pintura' },
+      { name: 'Enduido plástico interior (kg)', unit: 'kg', qty: Math.max(2, Math.round(m2 * 0.15)), unitPrice: getCatPrice('pintura', 'pint_enduido') || 4200, category: 'pintura' },
+      { name: 'Lija para pared (pliegos)', unit: 'u', qty: Math.max(3, Math.ceil(m2 / 15)), unitPrice: getCatPrice('pintura', 'pint_lija') || 950, category: 'pintura' },
+      { name: 'Cinta de enmascarar (m)', unit: 'm', qty: 50, unitPrice: getCatPrice('pintura', 'pint_cinta') || 150, category: 'pintura' },
+      { name: 'Rodillo antigota 22cm', unit: 'u', qty: 1, unitPrice: getCatPrice('pintura', 'pint_rodillo') || 9800, category: 'pintura' }
     ];
-    laborEstimate = {
-      amount: moTotalPintura,
-      scope: `Mano de obra completa pintura interior y preparación (${m2} m²)`
-    };
   } else {
-    explanation = `Entendido. Para tu consulta sobre **"${prompt.trim()}"**, he estimado los materiales requeridos y una mano de obra integral por el conjunto del trabajo.`;
+    explanation = `Entendido. Para tu consulta sobre **"${prompt.trim()}"**, he preparado una partida base de materiales para que puedas ajustarla e incluirla en tu cómputo.`;
     items = [
-      { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'gl', qty: 1, unitPrice: Math.round(cInfo.mult * 45000), laborUnitPrice: 0, category: 'libre' }
+      { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'u', qty: 1, unitPrice: Math.round(cInfo.mult * 45000), category: 'libre' }
     ];
-    laborEstimate = {
-      amount: Math.round(cInfo.mult * 65000),
-      scope: `Mano de obra completa para: ${prompt.substring(0, 45)}`
-    };
   }
 
   return {
     text: explanation,
-    items,
-    laborEstimate
+    items
   };
 }
 
 
-function getCatPrice(category, itemId, type) {
+function getCatPrice(category, itemId) {
   const cat = CATEGORIES_CATALOG[category];
   if (!cat) return 1000;
   for (const grp of cat.groups) {
     const it = grp.items.find(i => i.id === itemId || i.jsonId === itemId);
     if (it) {
       const prices = it.prices[S.country] || it.prices.ar;
-      return type === 'mat' ? prices.mat : prices.mo;
+      return prices.mat;
     }
   }
   return 1500;
@@ -4674,7 +4061,7 @@ function localFallbackItems(prompt) {
   const rawC = COUNTRIES[S.country] || COUNTRIES.ar;
   const mult = rawC.mult || (S.country === 'ar' ? 1 : 0.001);
   return [
-    { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'gl', qty: 1, unitPrice: Math.round(mult * 9000), laborUnitPrice: 0, category: 'libre' }
+    { name: prompt.length > 40 ? prompt.substring(0, 38) + '...' : prompt, unit: 'u', qty: 1, unitPrice: Math.round(mult * 9000), category: 'libre' }
   ];
 }
 
@@ -4704,12 +4091,9 @@ function addAiItemsToBudget(msgIndex) {
       qty: qty,
       unidad: it.unit || 'u',
       unitMat,
-      unitMO: 0,
       matBase,
       merma,
       subtMat,
-      subtMO: 0,
-      gan: 0,
       total: matBase,
       opts: {}
     });

@@ -1,10 +1,9 @@
 // PresupuestAPP - Service Worker (Network-First Strategy)
-const CACHE_NAME = 'presupuestapp-v4';
+const CACHE_NAME = 'presupuestapp-v5';
 const URLS_TO_CACHE = [
   '/presupuestAPP/',
   '/presupuestAPP/index.html',
   '/presupuestAPP/data/precios_presupuestapp.json',
-  '/presupuestAPP/precios-referencia.js',
   '/presupuestAPP/manifest.json',
   '/presupuestAPP/icon-192.png',
   '/presupuestAPP/icon-512.png'
