@@ -665,6 +665,10 @@
       .sidebar, .ai-fab-btn, #pwa-install-btn, .ai-chat-window, .user-menu-dropdown {
         display: none !important;
       }
+      .print-card tr, .print-summary-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
     }
   </style>
 
@@ -772,7 +776,7 @@ function getStoredLang() {
 const COUNTRIES = {
   ar: {
     id: 'ar', name: 'Argentina', flag: '🇦🇷', code: 'ARS', symbol: '$', proPrice: '$ 9.900 / mes',
-    fmt: n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n),
+    fmt: n => '$ ' + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(Math.round(Number(n) || 0)),
     sources: [
       { name: 'CAMARCO (Cámara Argentina de la Construcción)', url: 'https://www.camarco.org.ar/', desc: 'Índice de Costo de la Construcción y precios de referencia de insumos.' },
       { name: 'Revista Vivienda / Cifras Online', url: 'https://www.vivienda.com.ar/', desc: 'Costos por m² de obra tradicional y construcción en seco.' },
@@ -853,7 +857,14 @@ function aplicarPreciosAlCatalogo(data) {
     // 1. Buscar coincidencia exacta por ID o nombre
     for (const grp of cat.groups) {
       for (const it of grp.items) {
-        if (it.id === m.id || it.jsonId === m.id || norm(it.name) === norm(m.nombre) || norm(it.name).includes(norm(m.nombre)) || norm(m.nombre).includes(norm(it.name))) {
+        if (
+          it.id === m.id ||
+          it.jsonId === m.id ||
+          norm(it.name) === norm(m.nombre) ||
+          (norm(it.name) === 'perfilomegateu' && m.id === 'seco_omega') ||
+          norm(it.name).includes(norm(m.nombre)) ||
+          norm(m.nombre).includes(norm(it.name))
+        ) {
           it.jsonId = m.id;
           it.prices.ar.mat = pMat;
           if (m.unidad) it.unit = m.unidad;
@@ -893,15 +904,18 @@ function aplicarPreciosAlCatalogo(data) {
     }
   });
 
-  // Si ya hay ítems cargados en el presupuesto activo (S.items), actualizar sus unitMat
+  // Si ya hay ítems cargados en el presupuesto activo (S.items), actualizar sus unitMat y deduplicar
   if (S.items && S.items.length > 0) {
+    const seenKeys = new Set();
+    const deduped = [];
     S.items.forEach(it => {
       const nName = norm(it.nombre);
       const jsonItem = data.materiales.find(m =>
         m.id === it.catalogId ||
         m.id === it.jsonId ||
         norm(m.nombre) === nName ||
-        (nName === 'perfilomegateu' && m.id === 'seco_omega')
+        (nName === 'perfilomegateu' && m.id === 'seco_omega') ||
+        (it.catalogId === 'par_perfil_omega' && m.id === 'seco_omega')
       );
       if (jsonItem) {
         it.jsonId = jsonItem.id;
@@ -915,7 +929,14 @@ function aplicarPreciosAlCatalogo(data) {
         delete it.subtMO;
         delete it.gan;
       }
+      const dedupeKey = it.jsonId || norm(it.nombre) || String(it.id);
+      if (it.catId !== 'libre' && seenKeys.has(dedupeKey)) {
+        return; // Evita ítems duplicados heredados de borradores previos (ej. Perfil Omega)
+      }
+      seenKeys.add(dedupeKey);
+      deduped.push(it);
     });
+    S.items = deduped;
     if (typeof recalc === 'function') recalc();
   }
 }
@@ -1312,7 +1333,21 @@ const S = {
     dir: cleanClientText(storedDraft.cliente.dir || ''),
     desp: parseFloat(storedDraft.cliente.desp) || 0.10
   } : { nombre: '', dir: '', desp: 0.10 },
-  items: storedDraft ? (storedDraft.items || []) : [],
+  items: storedDraft && Array.isArray(storedDraft.items) ? (() => {
+    const seen = new Set();
+    return storedDraft.items.filter(it => {
+      const n = (it.nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const key = it.jsonId || (n === 'perfilomegateu' ? 'perfilomegau' : n) || String(it.id);
+      if (it.catId !== 'libre' && seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(it => {
+      if ((it.nombre || '').toLowerCase().includes('omegate') || it.catalogId === 'par_perfil_omega') {
+        return { ...it, nombre: 'Perfil Omega (u)', nombre_es: 'Perfil Omega (u)', jsonId: it.jsonId || 'seco_omega' };
+      }
+      return it;
+    });
+  })() : [],
   presup: null,
   modal: false,
   countryModal: false,
@@ -1954,7 +1989,7 @@ function itemRow(item) {
             </div>
             <div style="font-size:11px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               ${item.groupName ? `<span class="chip" style="font-size:9.5px;background:var(--surface2);padding:1px 6px;">${esc(item.groupName)}</span>` : ''}
-              <span>${curFmt(unitMat)} / ${item.unidad} · Insumo neto</span>
+              <span style="white-space:nowrap;">P. Unit: ${curFmt(unitMat)} / ${esc(item.unidad)}</span>
             </div>
           </div>
           <div style="text-align:right;">
@@ -2065,10 +2100,10 @@ function paso3() {
               const neto = item.matBase !== undefined ? item.matBase : roundMoney(item.qty * unitMat);
               return `
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:8px 0;color:var(--text);font-weight:600;">
-                  <div>${esc(item.nombre)}</div>
-                  <div style="font-size:10px;color:var(--text4);font-weight:500;">
-                    P. Unit.: ${curFmt(unitMat)} / ${esc(item.unidad)}${item.groupName ? ` · ${esc(item.groupName)}` : ''}
+                <td style="padding:8px 8px 8px 0;color:var(--text);font-weight:600;word-break:normal;overflow-wrap:break-word;">
+                  <div style="line-height:1.3;">${esc(item.nombre)}</div>
+                  <div style="font-size:10px;color:var(--text4);font-weight:500;margin-top:1px;">
+                    <span style="white-space:nowrap;">P. Unit: ${curFmt(unitMat)} / ${esc(item.unidad)}</span>${item.groupName ? `<span> · ${esc(item.groupName)}</span>` : ''}
                   </div>
                 </td>
                 <td style="padding:8px;text-align:center;color:var(--text3);white-space:nowrap;">
@@ -2085,7 +2120,7 @@ function paso3() {
       </div>
 
       <!-- RESUMEN ÚNICO: MATERIALES + MERMA (ÚNICO RESULTADO EN PANTALLA Y PDF) -->
-      <div class="card print-card" style="padding:16px;border-top:4px solid var(--accent);margin-bottom:12px;">
+      <div class="card print-card print-summary-card" style="padding:16px;border-top:4px solid var(--accent);margin-bottom:12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
           <div style="font-size:14px;font-weight:900;color:var(--text);">
             PRESUPUESTO DE MATERIALES Y MERMA
@@ -2114,7 +2149,7 @@ function paso3() {
               ${t('total_subtext')}
             </div>
           </div>
-          <span style="font-size:24px;font-weight:900;color:var(--accent);">${curFmt(p.total)}</span>
+          <span style="font-size:24px;font-weight:900;color:var(--accent);white-space:nowrap;">${curFmt(p.total)}</span>
         </div>
 
         <!-- Alcance y Pie del PDF -->
@@ -2323,7 +2358,7 @@ function catalogModal() {
                             ${hasQty ? `<span style="color:var(--accent);">${ic('check-circle-2', 13)}</span>` : ''}
                           </div>
                           <div style="font-size:11px;color:var(--text3);margin-top:2px;">
-                            <span>${curFmt(p.mat)} / ${item.unit}</span>
+                            <span style="white-space:nowrap;">P. Unit: ${curFmt(p.mat)} / ${esc(item.unit)}</span>
                           </div>
                         </div>
 
@@ -3318,7 +3353,7 @@ function pricesModal() {
                   return `
                     <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:3px 0;border-bottom:1px dashed var(--border);gap:8px;">
                       <span style="color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.name)} (${esc(it.unit)})</span>
-                      <span style="font-weight:700;color:var(--text);white-space:nowrap;">${curFmt(p.mat)} / ${esc(it.unit)}</span>
+                      <span style="font-weight:700;color:var(--text);white-space:nowrap;">P. Unit: ${curFmt(p.mat)} / ${esc(it.unit)}</span>
                     </div>
                   `;
                 }).join('')}
